@@ -44,23 +44,26 @@ def run(c, tab, row, R, who, C):
             plan["banner"] = {"path": D + "/banner_new.jpg", "comment": "IMG-02 Banner: banner web chưa thay" + (" và đang trùng ảnh thân bài" if dup else "") + ". Dùng ảnh thumb BTV đã chọn trong Docs cũ (trước H2 đầu)."}
         else: slots["banner"] = {"why": "Banner chưa thay" + (" / trùng ảnh thân bài" if dup else "") + (" (ảnh thumb Docs cũ cũng trùng ảnh thân bài)" if thumb is not None else ""), "banner": True}
     # so khớp thứ tự ảnh thân bài Docs cũ (BTV đã thay) ↔ web: ảnh web lệch → thay; ảnh Docs không có trên web → bổ sung
-    body_docs = [(b, h) for pre, b, h in dimg if not pre]; webs = sorted(body)
+    body_docs = [(b, h) for pre, b, h in dimg if not pre]
+    webs = sorted(i for i, b in enumerate(B, 1) if b["t"] == "img")          # gồm cả ảnh vỡ
+    hs = lambda n: H.get(n)
     def cap_id(n): return n + 1 if n < len(B) and B[n]["t"] == "p" else n
     last = None; gap_web = []; k_new = 0
     for b_, h_ in body_docs:
-        m = next((n for n in webs if same(H[n], h_)), None)
+        m = next((n for n in webs if hs(n) and same(hs(n), h_)), None)
         if m is not None:
             last = m; gap_web = [n for n in webs if n > m]; continue
-        cand = [n for n in webs if (last is None or n > last) and not any(same(H[n], hh) for _, hh in body_docs)]
+        cand = [n for n in webs if (last is None or n > last) and n not in plan["img"] and not (hs(n) and any(same(hs(n), hh) for _, hh in body_docs))]
         k_new += 1; p = f"{D}/docs_{k_new}.jpg"; _save(b_, p)
         if cand and cand[0] not in plan["img"]:
-            plan["img"][cand[0]] = {"path": p, "caption": None, "comment": "IMG-A (ảnh chưa thay): ảnh trên web khác ảnh BTV đã thay trong Docs cũ ở cùng vị trí → dùng ảnh trong Docs cũ. BTV kiểm lại caption."}
+            why = "ảnh trên web bị vỡ (không hiển thị)" if cand[0] in broken else "ảnh trên web khác ảnh BTV đã thay trong Docs cũ ở cùng vị trí"
+            plan["img"][cand[0]] = {"path": p, "caption": None, "comment": f"IMG-A: {why} → dùng ảnh BTV đã chọn trong Docs cũ (cùng thứ tự). BTV kiểm lại ảnh khớp caption."}
             last = cand[0]
         else:
             at = cap_id(last) if last else 2
             plan["add"][at] = {"path": p, "caption": "", "comment": "IMG-C (thiếu ảnh thân bài): ảnh BTV đã thêm trong Docs cũ nhưng chưa có trên web → bổ sung. BTV viết caption."}
     for n in broken:
-        if n != "banner": slots[f"img:{n}"] = {"why": "Ảnh trên web bị lỗi/không tải được", "banner": False}
+        if n != "banner" and n not in plan["img"]: slots[f"img:{n}"] = {"why": "Ảnh trên web bị lỗi/không tải được", "banner": False}
     issues = check(d, int(time.strftime("%Y")))
     for x in issues:
         if x["ma"] == "IMG-C1": slots[f"add:{x['id']}"] = {"why": "Mục H2 chưa có ảnh minh hoạ", "banner": False}

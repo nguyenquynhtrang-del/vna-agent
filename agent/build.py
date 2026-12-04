@@ -39,6 +39,9 @@ def build(D, meta, d, edits, plan, old_img, out, today):
         if new:
             r = picture_run(p, new["path"]); p._p.remove(r); el = wrap("ins", [r]); p._p.append(el); comment(doc, p, [el], new["comment"])
         elif note and els: comment(doc, p, [els[0]], note)
+        elif note or not old:
+            r = r_el("[Ảnh trên web bị vỡ – chưa có ảnh thay]", True, True); p._p.append(r)
+            if note: comment(doc, p, [r], note)
         return p
     def keep_comment(p, n):
         rs = p._p.findall(".//" + qn("w:r"))
