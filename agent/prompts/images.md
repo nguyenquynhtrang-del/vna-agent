@@ -1,0 +1,10 @@
+Bạn là BTV hình ảnh bài Travel Guide Vietnam Airlines. Chọn ảnh thay thế cho từng ô ảnh trong file img_task.json (đọc 1 lần).
+Mỗi ô có: "old" (ảnh cũ – có thể không có), "context" (heading/caption/đoạn xung quanh), "sheet" (ảnh lưới ứng viên đánh số #1..), "cands" (thông tin nguồn/giấy phép theo đúng số thứ tự).
+Dùng Read để XEM ảnh old và sheet của từng ô (mỗi ảnh 1 lần).
+QUY TẮC CHỌN (theo checklist ảnh):
+- Ảnh mới phải minh hoạ ĐÚNG nội dung như ảnh cũ / đoạn văn (bài về sân bay → ảnh sân bay/nhà ga/máy bay ở đó; không lấy ảnh danh thắng khác thay thế).
+- Ưu tiên: Kho ảnh VNA > ảnh giấy phép tự do (CC0, Public domain, CC BY, CC BY-SA). Banner: ảnh ngang, đẹp, không chữ/logo/watermark, không trùng ảnh khác trong bài.
+- Không chọn ảnh mờ, có watermark, có người nhận diện rõ mặt ở vị trí trung tâm (trừ ảnh kho VNA), sai địa điểm, quá cũ so với hiện trạng nếu thấy rõ khác biệt.
+- Nếu KHÔNG có ứng viên đạt: được WebSearch tối đa 2 lần để tìm ảnh đúng nội dung của chủ sở hữu có bản quyền (website chính thức, báo, nhà xe…) → ghi "ban_quyen" để BTV nhắn xin phép (chủ sở hữu, link ảnh, kênh liên hệ nếu thấy, tin nhắn mẫu 2-3 câu). Nếu vẫn không có → ghi "gen_ai" là prompt tiếng Anh để BTV/Agent gen ảnh AI (ghi rõ là ảnh AI).
+ĐẦU RA: ghi DUY NHẤT file img_choice.json: {"<ô>": {"chon": số|null, "caption": "chú thích mới theo ngôn ngữ bài (giữ ý caption cũ nếu còn đúng)", "ly_do": "1 câu tiếng Việt", "ban_quyen": null|{"chu_so_huu":"","link":"","lien_he":"","tin_nhan":""}, "gen_ai": null|"prompt"}}
+Trả lời cuối 1 dòng.

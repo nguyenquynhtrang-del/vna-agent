@@ -1,0 +1,69 @@
+{
+ "gateway_url": "ĐIỀN_SAU_KHI_TRIỂN_KHAI_CỔNG",
+ "gid": {
+  "TA": 1460230153,
+  "TV": 1444364496,
+  "JA": 1984049745,
+  "TW": 527595409,
+  "KO": 866818667,
+  "X": 1006
+ },
+ "lang_code": {
+  "JA": "ja",
+  "TW": "tw",
+  "KO": "ko"
+ },
+ "lang_name": {
+  "ja": "tiếng Nhật",
+  "tw": "tiếng Trung phồn thể (Đài Loan)",
+  "ko": "tiếng Hàn",
+  "en": "tiếng Anh",
+  "vi": "tiếng Việt"
+ },
+ "today_fmt": "%d/%m/%Y",
+ "goc_cols": {
+  "kw": 2,
+  "lang": 3,
+  "url": 4,
+  "slug": 5,
+  "docs_cu": 6,
+  "docs_status": 7,
+  "anh": 8,
+  "ghichu": 9,
+  "next": 10,
+  "pic": 11,
+  "link_moi": 12
+ },
+ "dich_cols": {
+  "kw": 2,
+  "lang_goc": 3,
+  "url": 4,
+  "pic": 5,
+  "link_moi": 6,
+  "tt_text": 8,
+  "link_dich": 9
+ },
+ "x_cols": {
+  "kw": 2,
+  "lang_goc": 3,
+  "url": 4,
+  "pic": 5,
+  "link_moi": 6,
+  "tt_text": 8,
+  "lang_dich": 9,
+  "link_dich": 10
+ },
+ "done_text": [
+  "Đã update",
+  "Không cần update"
+ ],
+ "limits": {
+  "web_search": 10,
+  "web_fetch": 4,
+  "max_turns_check": 30,
+  "max_turns_img": 12,
+  "max_turns_dich": 12
+ },
+ "dich_model": "sonnet",
+ "max_per_tick": 3
+}
