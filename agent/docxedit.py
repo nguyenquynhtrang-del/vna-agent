@@ -181,10 +181,12 @@ def apply(doc, num, edits, comment_source=False):
             comment(doc, p, [], "Cần BTV kiểm: " + short(e) + (f" | Gợi ý: {e['text']}" if e.get("text") else "")); st["kiem"] += 1
         elif e.get("them_sau") and e.get("text"):
             np_, rs = add_after(p, e["text"]); st["them"] += 1
-            if comment_source and e.get("nguon"): comment(doc, np_, rs, short(e))
+            if e.get("_kiem_nguon"): comment(doc, np_, rs, "Cần BTV mở nguồn xác nhận (trang chặn kiểm tra tự động): " + short(e)); st["kiem"] += 1
+            elif comment_source and e.get("nguon"): comment(doc, np_, rs, short(e))
         elif e.get("text"):
             rs = replace_text(p, e["text"]); st["sua"] += 1
-            if comment_source and e.get("nguon") and rs: comment(doc, p, rs, short(e))
+            if e.get("_kiem_nguon") and rs: comment(doc, p, rs, "Cần BTV mở nguồn xác nhận (trang chặn kiểm tra tự động): " + short(e)); st["kiem"] += 1
+            elif comment_source and e.get("nguon") and rs: comment(doc, p, rs, short(e))
     return st
 
 

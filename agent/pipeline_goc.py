@@ -116,7 +116,7 @@ def run(c, tab, row, R, who, C):
     up = gw(c, "upload", title=f"[Agent] {meta['kw']} – {today}", mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             b64=base64.b64encode(open(out, "rb").read()).decode())
     if not up.get("ok"): raise RuntimeError("Tải Docs lỗi: " + str(up.get("err")))
-    note = f"{nguon}: {st['sua']} sửa · {st['them']} đoạn thêm · {nimg} ảnh · {st['kiem']} cần BTV kiểm" + (f" · {qnote}" if qnote else "")
+    note = f"{nguon}: {st['sua']} sửa (tô vàng) · {st['them']} đoạn thêm · {nimg} ảnh · {st['kiem']} comment cần BTV kiểm"
     return {"link": up["url"], "note": note, "usage": usage, "title": meta["kw"]}
 
 

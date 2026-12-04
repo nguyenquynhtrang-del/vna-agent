@@ -21,7 +21,7 @@ def check_edits(edits, olds):
             except Exception: cache[u] = None
         src = cache[u]
         if src is None:
-            e["ly_do"] += " (nguồn chặn kiểm tra tự động)"; blocked += 1; out.append(e); continue
+            e["_kiem_nguon"] = True; blocked += 1; out.append(e); continue
         old = olds.get(e.get("id"), "")
         new = e.get("text") or ""
         oldn = {norm(m) for m in NUM.findall(old)}
