@@ -12,6 +12,7 @@ def check_edits(edits, olds):
     cache = {}; out = []; blocked = 0; moved = 0
     for e in edits:
         if e.get("giu_nguyen") or e.get("ma") == "CT-C4": out.append(e); continue
+        if e.get("ma") in ("CT-A10", "CT-C2") and not e.get("nguon"): out.append(e); continue   # chỉ đổi mốc năm
         if not e.get("nguon"):
             e.update(giu_nguyen=True, ly_do=e["ly_do"] + " (chưa có nguồn)"); moved += 1; out.append(e); continue
         u = e["nguon"]
@@ -24,7 +25,8 @@ def check_edits(edits, olds):
         old = olds.get(e.get("id"), "")
         new = e.get("text") or ""
         oldn = {norm(m) for m in NUM.findall(old)}
-        miss = [m for m in NUM.findall(new) if norm(m) not in oldn and len(norm(m)) >= 3 and norm(m) not in src]
+        import time as _t; yrs = {str(int(_t.strftime("%Y")) + k) for k in (0, 1)}   # đổi mốc năm 2025→2026/2027 không cần nguồn
+        miss = [m for m in NUM.findall(new) if norm(m) not in oldn and len(norm(m)) >= 3 and norm(m) not in src and norm(m) not in yrs]
         if miss:
             e.update(giu_nguyen=True, ly_do=e["ly_do"] + f" (số {', '.join(miss[:3])} không có trong nguồn → chưa sửa)"); moved += 1
         out.append(e)

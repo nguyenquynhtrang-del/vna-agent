@@ -1,5 +1,5 @@
 """Lõi VNA Agent: cấu hình, đọc sheet (CSV công khai, 0 token), gọi cổng Google, chạy Claude headless có đo token."""
-import os, sys, json, csv, io, re, ssl, time, base64, shutil, subprocess, urllib.request
+import os, sys, json, csv, io, re, ssl, time, base64, shutil, subprocess, urllib.request, urllib.error
 import certifi
 HOME = os.path.join(os.path.expanduser("~"), ".vna-agent")
 PKG = os.path.dirname(os.path.abspath(__file__))
@@ -15,7 +15,12 @@ def log(*a):
     print(line); open(os.path.join(HOME, "agent.log"), "a", encoding="utf-8").write(line + "\n")
 BOT = {"User-Agent": "VNA-content-check/1.0 (internal editorial tool)"}
 def get(url, timeout=60, raw=False, bot=False):
-    r = urllib.request.urlopen(urllib.request.Request(url.replace(" ", "%20"), headers=BOT if bot else UA), context=CTX, timeout=timeout).read()
+    for k in range(4):
+        try:
+            r = urllib.request.urlopen(urllib.request.Request(url.replace(" ", "%20"), headers=BOT if bot else UA), context=CTX, timeout=timeout).read(); break
+        except urllib.error.HTTPError as e:
+            if e.code in (429, 503) and k < 3: time.sleep(5 * (k + 1) ** 2); continue
+            raise
     return r if raw else r.decode("utf-8", "replace")
 def sheet(c, tab):
     if c.get("gateway_url", "").startswith("https://"):

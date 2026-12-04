@@ -10,7 +10,7 @@ def commons(q, n=12):
         ii = p["imageinfo"][0]; m = ii.get("extmetadata", {}); ii["url"] = ii["url"].split("?")[0]
         g = lambda k: re.sub(r"<[^>]+>", "", H.unescape(m.get(k, {}).get("value", ""))).strip()
         if BAD.search(g("LicenseShortName")) or not re.search(r"\.(jpe?g|png|webp)$", ii["url"], re.I): continue
-        out.append({"src":"Wikimedia Commons","title":p["title"].replace("File:",""),"thumb":ii["thumburl"],"full":ii["url"],"w":ii["width"],"h":ii["height"],
+        out.append({"src":"Wikimedia Commons","title":p["title"].replace("File:",""),"thumb":ii["thumburl"],"full":ii["url"],"dl":(ii["thumburl"].split("?")[0].replace("/330px-","/1280px-") if "/330px-" in ii["thumburl"] and ii["width"] > 1280 else ii["url"]),"w":ii["width"],"h":ii["height"],
                     "license":g("LicenseShortName"),"author":g("Artist")[:60],"date":(re.search(r"\d{4}-\d{2}-\d{2}|\d{4}", g("DateTimeOriginal") or g("DateTime")) or [""])[0],"page":ii.get("descriptionurl","")})
     return out
 def openverse(q, n=10):
@@ -52,5 +52,5 @@ def find(c, slot, q_en, q_kho, banner, D):
     for x in C: x.pop("_b", None)
     return C, p
 def download(c, x, path):
-    b = base64.b64decode(gw(c, "kho", id=x["kho_id"], w=1600)["b64"]) if x.get("kho_id") else get(x["full"], 180, raw=True, bot=True)
+    b = base64.b64decode(gw(c, "kho", id=x["kho_id"], w=1600)["b64"]) if x.get("kho_id") else get(x.get("dl") or x["full"], 180, raw=True, bot=True)
     im = Image.open(io.BytesIO(b)).convert("RGB"); im.thumbnail((1600, 1600)); im.save(path, quality=88); return im.size
