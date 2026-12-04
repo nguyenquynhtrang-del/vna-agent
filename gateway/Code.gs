@@ -7,7 +7,7 @@ const P = PropertiesService.getScriptProperties();
 const TABS = {TA: 'Tiếng Anh', TV: 'Tiếng Việt', JA: 'Tiếng Nhật', TW: 'Tiếng Đài', KO: 'Tiếng Hàn', X: 'Dịch chéo Anh - Việt'};
 const LOG_TAB = 'Agent - Nhật ký';
 const AGENT_HDR = ['Agent', 'Agent ghi chú', 'Token', 'Người chạy'];
-const START_STATES = ['Chạy', 'Chạy hộ', 'Chạy lại', ''];
+const START_STATES = ['Chạy', 'Chạy lại', ''];
 
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function doGet() { return out_({ok: true, msg: 'VNA Agent gateway'}); }

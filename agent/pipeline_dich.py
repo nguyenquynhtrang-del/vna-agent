@@ -52,7 +52,8 @@ def run(c, tab, row, R, who, target, model, C):
     src = g("link_moi"); did = doc_id(src)
     if not did: raise RuntimeError("Chưa có Link docs mới của bài gốc")
     kw = g("kw"); slug = re.sub(r"\W+", "-", kw).strip("-") + "-" + target; D = os.path.join(HOME, "runs", slug); os.makedirs(D, exist_ok=True)
-    soup = clean(BeautifulSoup(doc_export(did), "lxml")); bl = blocks(soup); seg = {str(i + 1): marked(el) for i, el in enumerate(bl)}
+    html = re.sub(r"background-color:\s*#ffff00;?", "", doc_export(did), flags=re.I)   # gỡ tô vàng Agent
+    soup = clean(BeautifulSoup(html, "lxml")); bl = blocks(soup); seg = {str(i + 1): marked(el) for i, el in enumerate(bl)}
     json.dump(seg, open(D + "/seg.json", "w", encoding="utf-8"), ensure_ascii=False)
     lang = c["lang_name"][target]
     r = claude(c, fill("translate.md", LANG=lang, KW=kw), D, tools="Read,Write", model=model, max_turns=c["limits"]["max_turns_dich"])

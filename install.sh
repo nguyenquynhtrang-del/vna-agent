@@ -8,11 +8,10 @@ CLAUDE="$(command -v claude || true)"; [ -z "$CLAUDE" ] && [ -x "$HOME/.local/bi
 [ -z "$CLAUDE" ] && { echo "Không thấy Claude Code (lệnh claude). Cài Claude Code rồi chạy lại."; exit 1; }
 python3 -m pip install -q --user -r "$DIR/requirements.txt" || python3 -m pip install -q --user --break-system-packages -r "$DIR/requirements.txt"
 read -r -p "Tên PIC của bạn đúng như cột PIC trong sheet (vd: Châu Anh): " PIC
-read -r -p "Nhận 'Chạy hộ' bài của người khác? (c/k) [c]: " HO; HO=${HO:-c}
 read -r -p "Mã cổng (quản lý dự án gửi riêng): " KEY
-python3 - "$CFG/config.json" "$PIC" "$HO" "$CLAUDE" "$(scutil --get ComputerName 2>/dev/null || hostname)" "$KEY" <<'PY'
-import json,sys; p,pic,ho,cl,may,key=sys.argv[1:]
-json.dump({"pic":pic.strip(),"chay_ho":ho.lower().startswith("c"),"claude_path":cl,"may":may,"gateway_key":key.strip(),"max_per_tick":3},open(p,"w"),ensure_ascii=False,indent=1)
+python3 - "$CFG/config.json" "$PIC" "$CLAUDE" "$(scutil --get ComputerName 2>/dev/null || hostname)" "$KEY" <<'PY'
+import json,sys; p,pic,cl,may,key=sys.argv[1:]
+json.dump({"pic":pic.strip(),"claude_path":cl,"may":may,"gateway_key":key.strip(),"max_per_tick":3},open(p,"w"),ensure_ascii=False,indent=1)
 PY
 PL="$HOME/Library/LaunchAgents/com.vna-agent.watch.plist"
 cat > "$PL" <<PL

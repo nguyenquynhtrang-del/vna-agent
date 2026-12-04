@@ -5,8 +5,8 @@ $py = (Get-Command py -ErrorAction SilentlyContinue) ; if (-not $py) { $py = Get
 if (-not $py) { Write-Host "Thiếu Python: cài từ https://www.python.org/downloads/ (tick Add to PATH) rồi chạy lại."; exit 1 }
 $claude = (Get-Command claude -ErrorAction SilentlyContinue).Source; if (-not $claude) { Write-Host "Không thấy Claude Code (lệnh claude)."; exit 1 }
 & $py.Source -m pip install -q --user -r "$Dir\requirements.txt"
-$pic = Read-Host "Tên PIC đúng như cột PIC trong sheet (vd: Châu Anh)"; $ho = Read-Host "Nhận 'Chạy hộ' bài của người khác? (c/k) [c]"; if (-not $ho) { $ho = "c" }; $key = Read-Host "Mã cổng (quản lý dự án gửi riêng)"
-@{pic=$pic.Trim(); chay_ho=$ho.ToLower().StartsWith("c"); claude_path=$claude; gateway_key=$key.Trim(); may=$env:COMPUTERNAME; max_per_tick=3} | ConvertTo-Json | Out-File -Encoding utf8 (Join-Path $Cfg "config.json")
+$pic = Read-Host "Tên PIC đúng như cột PIC trong sheet (vd: Châu Anh)";; $key = Read-Host "Mã cổng (quản lý dự án gửi riêng)"
+@{pic=$pic.Trim(); claude_path=$claude; gateway_key=$key.Trim(); may=$env:COMPUTERNAME; max_per_tick=3} | ConvertTo-Json | Out-File -Encoding utf8 (Join-Path $Cfg "config.json")
 $run = Join-Path $Dir "run.ps1"
 @"
 Set-Location "$Dir"; git pull -q --ff-only 2>`$null

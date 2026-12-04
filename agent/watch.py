@@ -9,7 +9,7 @@ def lock():
     if os.path.exists(p) and time.time() - os.path.getmtime(p) < 3 * 3600: return None
     open(p, "w").write(str(os.getpid())); return p
 def jobs(c):
-    me = c["pic"].strip().lower(); ho = c.get("chay_ho", True); J = []
+    me = c["pic"].strip().lower(); J = []
     allv = gw(c, "readAll", tabs=["TA", "TV", "JA", "TW", "KO", "X"])
     if not allv.get("ok"): log("đọc sheet lỗi", allv.get("err")); return J
     for tab in ("TA", "TV", "JA", "TW", "KO", "X"):
@@ -24,7 +24,7 @@ def jobs(c):
         for i, r in enumerate(R[1:], 2):
             st = r[ac].strip(); pic = r[col["pic"] - 1].strip().lower(); url = r[col["url"] - 1].strip()
             if not url: continue
-            mine = (st in START and pic == me) or (st == "Chạy hộ" and ho)
+            mine = st in START and pic == me
             if not goc and not mine and st == "" and pic == me and r[col["tt_text"] - 1].strip() in c["done_text"] \
                     and not r[col["link_dich"] - 1].strip() and r[col["link_moi"] - 1].strip():
                 mine = True   # bài gốc đã xong → tự dịch
@@ -39,7 +39,7 @@ def main(dry=False):
     n = 0
     for tab, row, R, st, acol, col in J:
         if n >= c.get("max_per_tick", 3): break
-        expect = ["Chạy hộ"] if st == "Chạy hộ" else (START if st else [""])
+        expect = START if st else [""]
         cl = gw(c, "claim", tab=tab, row=row, who=who, expect=expect, check={"col": col["url"], "val": R[col["url"] - 1]})
         if not cl.get("ok"): log("bỏ qua", tab, row, cl.get("err")); continue
         n += 1; t0 = time.time()
