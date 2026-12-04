@@ -2,7 +2,7 @@
 Thủ công: python3 watch.py [--once] [--dry]"""
 import os, sys, time, json, traceback
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from core import HOME, cfg, sheet, gw, log
+from core import HOME, cfg, sheet, gw, log, colmap
 START = ["Chạy", "Chạy lại"]
 def lock():
     p = os.path.join(HOME, "running.lock")
@@ -16,7 +16,9 @@ def jobs(c):
         hdr = R[0]
         if "Agent" not in hdr: continue
         ac = hdr.index("Agent"); goc = tab in ("TA", "TV")
-        col = c["goc_cols"] if goc else (c["x_cols"] if tab == "X" else c["dich_cols"])
+        col = colmap(hdr, c["cols"]["goc" if goc else "dich"])
+        need = ["url", "pic"] + (["link_moi"] if goc else ["link_moi", "tt_text", "link_dich"])
+        if any(k not in col for k in need): log("thiếu cột", tab, [k for k in need if k not in col]); continue
         for i, r in enumerate(R[1:], 2):
             st = r[ac].strip(); pic = r[col["pic"] - 1].strip().lower(); url = r[col["url"] - 1].strip()
             if not url: continue
@@ -41,13 +43,13 @@ def main(dry=False):
         n += 1; t0 = time.time()
         try:
             if tab in ("TA", "TV"):
-                import pipeline_goc; res = pipeline_goc.run(c, tab, row, R, who); link_col = col["link_moi"]
+                import pipeline_goc; res = pipeline_goc.run(c, tab, row, R, who, col); link_col = "Link docs mới"
             else:
                 import pipeline_dich
                 target = c["lang_code"].get(tab) or ("en" if "Anh" in R[col["lang_dich"] - 1] else "vi")
-                res = pipeline_dich.run(c, tab, row, R, who, target, c.get("dich_model", "sonnet")); link_col = col["link_dich"]
+                res = pipeline_dich.run(c, tab, row, R, who, target, c.get("dich_model", "sonnet"), col); link_col = "Link docs dịch"
             u = res["usage"]
-            gw(c, "finish", tab=tab, row=row, status="Xong", note=res["note"], token=u["in"] + u["out"], who=who, link=res["link"], linkCol=link_col, title=res["title"], usage=u)
+            gw(c, "finish", tab=tab, row=row, status="Xong", note=res["note"], token=u["in"] + u["out"], who=who, link=res["link"], linkName=link_col, title=res["title"], usage=u)
             log("XONG", tab, row, res["link"], u)
         except Exception as e:
             msg = str(e)[:300]; log("LỖI", tab, row, traceback.format_exc()[-1500:])

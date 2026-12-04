@@ -47,8 +47,8 @@ def apply(soup, bl, tr):
                 a = soup.new_tag("a", href=links[int(m.group(1)) - 1].get("href", "")); a.string = m.group(2); sp.append(a)
             else: sp.string = re.sub(r"⟦/?a\d+⟧", "", part)
             el.append(sp)
-def run(c, tab, row, R, who, target, model):
-    col = c["x_cols"] if tab == "X" else c["dich_cols"]; g = lambda k: R[col[k] - 1].strip()
+def run(c, tab, row, R, who, target, model, C):
+    col = C; g = lambda k: R[col[k] - 1].strip() if k in col else ""
     src = g("link_moi"); did = doc_id(src)
     if not did: raise RuntimeError("Chưa có Link docs mới của bài gốc")
     kw = g("kw"); slug = re.sub(r"\W+", "-", kw).strip("-") + "-" + target; D = os.path.join(HOME, "runs", slug); os.makedirs(D, exist_ok=True)

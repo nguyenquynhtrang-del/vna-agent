@@ -55,3 +55,13 @@ def fill(tpl, **kw):
     s = open(os.path.join(PKG, "prompts", tpl), encoding="utf-8").read()
     for k, v in kw.items(): s = s.replace("{" + k + "}", str(v))
     return s
+
+def colmap(hdr, spec):
+    """Tìm cột theo tên tiêu đề (khớp đầu chuỗi, không phân biệt hoa thường) → số cột (1-based). Đổi vị trí cột không ảnh hưởng."""
+    H = [h.strip().lower() for h in hdr]; out = {}
+    for k, names in spec.items():
+        for nm in names:
+            i = next((i for i, h in enumerate(H) if h == nm.lower()), None)
+            if i is None: i = next((i for i, h in enumerate(H) if h.startswith(nm.lower())), None)
+            if i is not None: out[k] = i + 1; break
+    return out

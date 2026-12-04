@@ -13,9 +13,9 @@ def docs_images(html):
     for m in re.finditer(r'src="data:image/(\w+);base64,([^"]+)"', html):
         out.append((m.start() < h2 if h2 > 0 else False, base64.b64decode(m.group(2))))
     return out
-def run(c, tab, row, R, who):
-    col = c["goc_cols"]; g = lambda k: R[col[k] - 1].strip()
-    meta = {k: g(k) for k in col}; meta.update(tab=tab, row=row)
+def run(c, tab, row, R, who, C):
+    col = C; g = lambda k: R[col[k] - 1].strip() if k in col else ""
+    meta = {k: g(k) for k in c["cols"]["goc"]}; meta.update(tab=tab, row=row)
     slug = meta["slug"] or re.sub(r"\W+", "-", meta["kw"]).strip("-"); D = os.path.join(HOME, "runs", slug)
     resume = c.get("_resume") and os.path.exists(D + "/edits.json")
     if not resume: shutil.rmtree(D, ignore_errors=True)

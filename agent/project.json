@@ -21,38 +21,6 @@
   "vi": "tiếng Việt"
  },
  "today_fmt": "%d/%m/%Y",
- "goc_cols": {
-  "kw": 2,
-  "lang": 3,
-  "url": 4,
-  "slug": 5,
-  "docs_cu": 6,
-  "docs_status": 7,
-  "anh": 8,
-  "ghichu": 9,
-  "next": 10,
-  "pic": 11,
-  "link_moi": 12
- },
- "dich_cols": {
-  "kw": 2,
-  "lang_goc": 3,
-  "url": 4,
-  "pic": 5,
-  "link_moi": 6,
-  "tt_text": 8,
-  "link_dich": 9
- },
- "x_cols": {
-  "kw": 2,
-  "lang_goc": 3,
-  "url": 4,
-  "pic": 5,
-  "link_moi": 6,
-  "tt_text": 8,
-  "lang_dich": 9,
-  "link_dich": 10
- },
  "done_text": [
   "Đã update",
   "Không cần update"
@@ -65,5 +33,70 @@
   "max_turns_dich": 12
  },
  "dich_model": "sonnet",
- "max_per_tick": 3
+ "max_per_tick": 3,
+ "cols": {
+  "goc": {
+   "kw": [
+    "Từ khoá chính"
+   ],
+   "lang": [
+    "Ngôn ngữ"
+   ],
+   "url": [
+    "URL hiện tại"
+   ],
+   "slug": [
+    "Slug"
+   ],
+   "docs_cu": [
+    "Link docs cũ"
+   ],
+   "docs_status": [
+    "Tình trạng bản docs"
+   ],
+   "anh": [
+    "Ảnh trên Docs"
+   ],
+   "ghichu": [
+    "Ghi chú chi tiết"
+   ],
+   "next": [
+    "Next steps"
+   ],
+   "pic": [
+    "PIC"
+   ],
+   "link_moi": [
+    "Link docs mới"
+   ]
+  },
+  "dich": {
+   "kw": [
+    "Từ khoá chính"
+   ],
+   "lang_goc": [
+    "Ngôn ngữ gốc",
+    "Ngôn ngữ"
+   ],
+   "url": [
+    "URL gốc",
+    "URL hiện tại"
+   ],
+   "pic": [
+    "PIC"
+   ],
+   "link_moi": [
+    "Link docs mới"
+   ],
+   "tt_text": [
+    "Tình trạng sửa text"
+   ],
+   "link_dich": [
+    "Link docs dịch"
+   ],
+   "lang_dich": [
+    "Ngôn ngữ bản dịch"
+   ]
+  }
+ }
 }

@@ -22,10 +22,15 @@ function doPost(e) {
   } catch (err) { return out_({ok: false, err: String(err)}); }
 }
 function sh_(tab) { const s = SpreadsheetApp.openById(P.getProperty('SHEET_ID')).getSheetByName(TABS[tab] || tab); if (!s) throw 'no tab ' + tab; return s; }
-/** Cột Agent nằm ngay sau cột cuối có tiêu đề gốc; tìm theo tiêu đề dòng 1. */
-function agentCol_(s) {
-  const h = s.getRange(1, 1, 1, s.getLastColumn()).getValues()[0];
-  const i = h.indexOf('Agent'); if (i < 0) throw 'chưa có cột Agent'; return i + 1;
+/** Tìm cột theo tiêu đề dòng 1 (đổi vị trí cột không ảnh hưởng). */
+function col_(s, name) {
+  const h = s.getRange(1, 1, 1, s.getLastColumn()).getValues()[0].map(x => String(x).trim().toLowerCase());
+  let i = h.indexOf(name.toLowerCase()); if (i < 0) i = h.findIndex(x => x.indexOf(name.toLowerCase()) === 0);
+  if (i < 0) throw 'chưa có cột ' + name; return i + 1;
+}
+function agentCol_(s) { return col_(s, 'Agent'); }
+function setAgent_(s, row, vals) { // vals: {Agent, 'Agent ghi chú', Token, 'Người chạy'}
+  Object.keys(vals).forEach(k => { if (vals[k] !== undefined) s.getRange(row, col_(s, k)).setValue(vals[k]); });
 }
 function cols_(b) { const s = sh_(b.tab); return {ok: true, agentCol: agentCol_(s), header: s.getRange(1, 1, 1, s.getLastColumn()).getValues()[0]}; }
 /** Đọc toàn bộ giá trị hiển thị của 1 tab (máy BTV không cần file public). */
@@ -41,7 +46,7 @@ function claim_(b) {
       const v = String(s.getRange(b.row, b.check.col).getValue()).trim();
       if (v !== String(b.check.val).trim()) return {ok: false, err: 'dòng đã đổi'};
     }
-    s.getRange(b.row, c, 1, 4).setValues([['Đang chạy', 'Bắt đầu ' + Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM HH:mm'), '', b.who || '']]);
+    setAgent_(s, b.row, {'Agent': 'Đang chạy', 'Agent ghi chú': 'Bắt đầu ' + Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM HH:mm'), 'Token': '', 'Người chạy': b.who || ''});
     SpreadsheetApp.flush();
     return {ok: true};
   } finally { lock.releaseLock(); }
@@ -50,9 +55,9 @@ function claim_(b) {
 function finish_(b) {
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
-    const s = sh_(b.tab), c = agentCol_(s);
-    s.getRange(b.row, c, 1, 4).setValues([[b.status, b.note || '', b.token || '', b.who || '']]);
-    if (b.link && b.linkCol) s.getRange(b.row, b.linkCol).setValue(b.link);
+    const s = sh_(b.tab);
+    setAgent_(s, b.row, {'Agent': b.status, 'Agent ghi chú': b.note || '', 'Token': b.token || '', 'Người chạy': b.who || ''});
+    if (b.link && (b.linkName || b.linkCol)) s.getRange(b.row, b.linkName ? col_(s, b.linkName) : b.linkCol).setValue(b.link);
     const ss = s.getParent(); let lg = ss.getSheetByName(LOG_TAB);
     if (!lg) { lg = ss.insertSheet(LOG_TAB); lg.appendRow(['Thời điểm', 'Tab', 'Dòng', 'Bài', 'Người chạy', 'Trạng thái', 'Link Docs', 'Token vào', 'Token ra', 'Thời gian (giây)', 'Ghi chú']); lg.setFrozenRows(1); }
     const u = b.usage || {};
