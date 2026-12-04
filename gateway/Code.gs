@@ -16,7 +16,7 @@ function doPost(e) {
   try { b = JSON.parse(e.postData.contents); } catch (err) { return out_({ok: false, err: 'bad json'}); }
   if (!b || b.key !== P.getProperty('KEY')) return out_({ok: false, err: 'unauthorized'});
   try {
-    const fn = {read: read_, claim: claim_, finish: finish_, upload: upload_, kho: kho_, cols: cols_, ping: () => ({ok: true})}[b.action];
+    const fn = {readAll: readAll_, read: read_, claim: claim_, finish: finish_, upload: upload_, kho: kho_, cols: cols_, ping: () => ({ok: true})}[b.action];
     if (!fn) return out_({ok: false, err: 'unknown action'});
     return out_(fn(b));
   } catch (err) { return out_({ok: false, err: String(err)}); }
@@ -35,6 +35,8 @@ function setAgent_(s, row, vals) { // vals: {Agent, 'Agent ghi chú', Token, 'Ng
 function cols_(b) { const s = sh_(b.tab); return {ok: true, agentCol: agentCol_(s), header: s.getRange(1, 1, 1, s.getLastColumn()).getValues()[0]}; }
 /** Đọc toàn bộ giá trị hiển thị của 1 tab (máy BTV không cần file public). */
 function read_(b) { const s = sh_(b.tab); return {ok: true, values: s.getDataRange().getDisplayValues()}; }
+/** Đọc tất cả tab bài trong 1 lần gọi (giảm tải khi nhiều máy BTV cùng chạy). */
+function readAll_(b) { const o = {}; (b.tabs || Object.keys(TABS)).forEach(t => { try { o[t] = sh_(t).getDataRange().getDisplayValues(); } catch (e) {} }); return {ok: true, tabs: o}; }
 /** Nhận bài: khoá, kiểm tra trạng thái còn đúng, đổi sang Đang chạy. Chống 2 máy chạy cùng 1 bài. */
 function claim_(b) {
   const lock = LockService.getScriptLock(); lock.waitLock(20000);

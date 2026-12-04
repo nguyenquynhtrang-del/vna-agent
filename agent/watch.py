@@ -10,9 +10,11 @@ def lock():
     open(p, "w").write(str(os.getpid())); return p
 def jobs(c):
     me = c["pic"].strip().lower(); ho = c.get("chay_ho", True); J = []
+    allv = gw(c, "readAll", tabs=["TA", "TV", "JA", "TW", "KO", "X"])
+    if not allv.get("ok"): log("đọc sheet lỗi", allv.get("err")); return J
     for tab in ("TA", "TV", "JA", "TW", "KO", "X"):
-        try: R = sheet(c, tab)
-        except Exception as e: log("đọc sheet lỗi", tab, e); continue
+        R = [(list(x) + [""] * 30)[:30] for x in allv["tabs"].get(tab, [])]
+        if not R: continue
         hdr = R[0]
         if "Agent" not in hdr: continue
         ac = hdr.index("Agent"); goc = tab in ("TA", "TV")
