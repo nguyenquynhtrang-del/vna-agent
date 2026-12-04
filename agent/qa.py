@@ -23,8 +23,8 @@ def check_edits(edits, olds):
             e["ly_do"] += " (nguồn chặn kiểm tra tự động)"; blocked += 1; out.append(e); continue
         old = olds.get(e.get("id"), "")
         new = e.get("text") or ""
-        olds = {norm(m) for m in NUM.findall(old)}
-        miss = [m for m in NUM.findall(new) if norm(m) not in olds and len(norm(m)) >= 3 and norm(m) not in src]
+        oldn = {norm(m) for m in NUM.findall(old)}
+        miss = [m for m in NUM.findall(new) if norm(m) not in oldn and len(norm(m)) >= 3 and norm(m) not in src]
         if miss:
             e.update(giu_nguyen=True, ly_do=e["ly_do"] + f" (số {', '.join(miss[:3])} không có trong nguồn → chưa sửa)"); moved += 1
         out.append(e)
