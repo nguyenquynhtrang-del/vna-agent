@@ -7,12 +7,12 @@ Yêu cầu: đã cài và đăng nhập **Claude Code**, có **Python 3**, có *
 
 **Mac** – mở Terminal:
 ```bash
-git clone https://github.com/<TÀI-KHOẢN>/vna-agent.git ~/vna-agent-pkg
+git clone https://github.com/nguyenquynhtrang-del/vna-agent.git ~/vna-agent-pkg
 bash ~/vna-agent-pkg/install.sh
 ```
 **Windows** – mở PowerShell:
 ```powershell
-git clone https://github.com/<TÀI-KHOẢN>/vna-agent.git $HOME\vna-agent-pkg
+git clone https://github.com/nguyenquynhtrang-del/vna-agent.git $HOME\vna-agent-pkg
 powershell -ExecutionPolicy Bypass -File $HOME\vna-agent-pkg\install.ps1
 ```
 Bộ cài hỏi 3 câu: **tên PIC** (gõ đúng như cột PIC, vd `Châu Anh`), có nhận **Chạy hộ** không, và **mã cổng** (người quản lý dự án gửi riêng, không đăng lên đâu).
