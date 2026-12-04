@@ -81,6 +81,7 @@ def run(c, tab, row, R, who, C):
     r = {"in": 0, "out": 0, "sec": 0} if resume else claude(c, fill("check_rewrite.md", TODAY=today, MONTH=month, WS=lim["web_search"], WF=lim["web_fetch"], SLOTS=slot_txt), D,
                tools="Read,Write,WebSearch,WebFetch", max_turns=lim["max_turns_check"])
     for k in ("in", "out", "sec"): usage[k] += r[k]
+    log(f"  [{slug}] kiểm chứng+sửa chữ: vào {r['in']} / ra {r['out']} token, {r['sec']}s")
     j = json.load(open(D + "/edits.json", encoding="utf-8")); edits = j.get("edits", j if isinstance(j, list) else []); aq = j.get("anh", {}) if isinstance(j, dict) else {}
     # ---- 5. cổng chất lượng chữ (0 token)
     edits, qnote = qa.check_edits(edits, B)
@@ -96,6 +97,7 @@ def run(c, tab, row, R, who, C):
         json.dump({k: {kk: vv for kk, vv in v.items() if kk != "_c"} for k, v in task.items()}, open(D + "/img_task.json", "w"), ensure_ascii=False, indent=0)
         r = {"in": 0, "out": 0, "sec": 0} if resume and os.path.exists(D + "/img_choice.json") else claude(c, fill("images.md"), D, tools="Read,Write,WebSearch", max_turns=lim["max_turns_img"])
         for k in ("in", "out", "sec"): usage[k] += r[k]
+        log(f"  [{slug}] chọn ảnh ({len(task)} ô): vào {r['in']} / ra {r['out']} token, {r['sec']}s")
         ch = json.load(open(D + "/img_choice.json", encoding="utf-8"))
         for k, v in task.items():
             x = ch.get(k, {}); pick = x.get("chon"); target = "banner" if k == "banner" else k.split(":")[0]
