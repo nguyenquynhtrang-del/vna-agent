@@ -111,7 +111,8 @@ def run(c, tab, row, R, who, C):
                 target = refs[n].get("img") if k.startswith("img:") else refs[n]["end"]
                 if target is not None and target.tag == qn_p(): docxedit.comment(doc, target, [], msg)
     # ---- 5. lưu + tải lên
-    out = f"{D}/{slug}_agent.docx"; doc.save(out)
+    out = f"{D}/{slug}_agent.docx"; doc.save(out); mb = docxedit.shrink(out)
+    log(f"  [{slug}] file Docs: {mb[0]} → {mb[1]} MB")
     up = gw(c, "upload", title=f"[Agent] {meta['kw']} – {today}", mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             b64=base64.b64encode(open(out, "rb").read()).decode())
     if not up.get("ok"): raise RuntimeError("Tải Docs lỗi: " + str(up.get("err")))

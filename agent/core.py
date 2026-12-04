@@ -32,7 +32,7 @@ def gw(c, action, **kw):
     req = urllib.request.Request(c["gateway_url"], data=body, headers={"Content-Type": "application/json"})
     for k in range(3):
         try:
-            j = json.load(urllib.request.urlopen(req, context=CTX, timeout=300))
+            j = json.load(urllib.request.urlopen(req, context=CTX, timeout=900 if action == "upload" else 120))
             return j
         except Exception as e:
             if k == 2: return {"ok": False, "err": str(e)}

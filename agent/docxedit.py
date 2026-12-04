@@ -186,3 +186,41 @@ def apply(doc, num, edits, comment_source=False):
             rs = replace_text(p, e["text"]); st["sua"] += 1
             if comment_source and e.get("nguon") and rs: comment(doc, p, rs, short(e))
     return st
+
+
+def shrink(path, max_px=1600, q=85, min_kb=200):
+    """Nén ảnh trong .docx để tải lên nhanh: ảnh chụp PNG (không trong suốt) → JPEG, cạnh dài ≤ max_px. Trả về (MB trước, MB sau)."""
+    import zipfile, io, os, re as _re
+    from PIL import Image
+    before = os.path.getsize(path); tmp = path + ".tmp"; ren = {}; files = {}
+    with zipfile.ZipFile(path) as zi:
+        for it in zi.infolist(): files[it.filename] = zi.read(it.filename)
+    for f in list(files):
+        if not f.startswith("word/media/") or len(files[f]) < min_kb * 1024: continue
+        try:
+            im = Image.open(io.BytesIO(files[f])); fmt = im.format; im.thumbnail((max_px, max_px)); b = io.BytesIO()
+            opaque = im.mode in ("RGB", "L") or (im.mode == "P" and "transparency" not in im.info) or \
+                     (im.mode in ("RGBA", "LA") and im.getchannel("A").getextrema()[0] >= 250)
+            if fmt == "PNG" and opaque:
+                im.convert("RGB").save(b, "JPEG", quality=q, optimize=True); nf = f.rsplit(".", 1)[0] + ".jpeg"
+            elif fmt == "JPEG":
+                im.convert("RGB").save(b, "JPEG", quality=q, optimize=True); nf = f
+            elif fmt == "PNG":
+                im.save(b, "PNG", optimize=True); nf = f
+            else: continue
+            if b.tell() < len(files[f]):
+                del files[f]; files[nf] = b.getvalue()
+                if nf != f: ren[f.split("/", 1)[1]] = nf.split("/", 1)[1]
+        except Exception: pass
+    if ren:
+        for f in list(files):
+            if f.endswith(".rels"):
+                t = files[f].decode("utf-8")
+                for o, n in ren.items(): t = t.replace(o, n)
+                files[f] = t.encode("utf-8")
+        ct = files["[Content_Types].xml"].decode("utf-8")
+        if 'Extension="jpeg"' not in ct: ct = ct.replace("<Types ", "<Types ", 1).replace(">", '><Default Extension="jpeg" ContentType="image/jpeg"/>', 1) if False else ct.replace("</Types>", '<Default Extension="jpeg" ContentType="image/jpeg"/></Types>')
+        files["[Content_Types].xml"] = ct.encode("utf-8")
+    with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zo:
+        for f, d in files.items(): zo.writestr(f, d)
+    os.replace(tmp, path); return round(before / 1e6, 1), round(os.path.getsize(path) / 1e6, 1)
