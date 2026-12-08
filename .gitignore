@@ -3,3 +3,4 @@ __pycache__/
 gateway/.clasp.json
 .DS_Store
 Local.gs
+gateway/Config.gs
