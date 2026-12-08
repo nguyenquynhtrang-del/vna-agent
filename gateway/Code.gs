@@ -21,7 +21,9 @@ function doPost(e) {
     return out_(fn(b));
   } catch (err) { return out_({ok: false, err: String(err)}); }
 }
-function sh_(tab) { const s = SpreadsheetApp.openById(P.getProperty('SHEET_ID')).getSheetByName(TABS[tab] || tab); if (!s) throw 'no tab ' + tab; return s; }
+/** ID file sheet: ưu tiên Config.gs (chỉ nằm trên Apps Script, không lên GitHub), sau đó Script Property. */
+function sheetId_() { return (typeof SHEET_ID_OVERRIDE !== 'undefined' && SHEET_ID_OVERRIDE) || P.getProperty('SHEET_ID'); }
+function sh_(tab) { const s = SpreadsheetApp.openById(sheetId_()).getSheetByName(TABS[tab] || tab); if (!s) throw 'no tab ' + tab; return s; }
 /** Tìm cột theo tiêu đề dòng 1 (đổi vị trí cột không ảnh hưởng). */
 function col_(s, name) {
   const h = s.getRange(1, 1, 1, s.getLastColumn()).getValues()[0].map(x => String(x).trim().toLowerCase());
@@ -97,7 +99,7 @@ function kho_(b) {
 /** Chạy 1 lần trong trình soạn thảo để cấp quyền + kiểm tra cấu hình. */
 function setupCheck() {
   ['KEY', 'SHEET_ID', 'FOLDER_ID', 'KHO_ID'].forEach(k => { if (!P.getProperty(k)) throw 'Thiếu Script Property: ' + k; });
-  Logger.log(SpreadsheetApp.openById(P.getProperty('SHEET_ID')).getName());
+  Logger.log(SpreadsheetApp.openById(sheetId_()).getName());
   Logger.log(DriveApp.getFolderById(P.getProperty('FOLDER_ID')).getName());
   Logger.log(DriveApp.getFolderById(P.getProperty('KHO_ID')).getName());
 }
