@@ -69,13 +69,13 @@ def replace_image(doc, ref, item):
     for r in list(p):
         if r.tag != qn("w:pPr"): p.remove(r)
     par = Paragraph(p, doc._body); r = picture_run(par, item["path"])
-    docxedit.comment(doc, p, [r], item["comment"])
+    if item.get("comment"): docxedit.comment(doc, p, [r], item["comment"])
     if item.get("caption") and ref.get("cap") is not None: docxedit.replace_text(ref["cap"], item["caption"])
 
 
 def add_image(doc, after_el, item):
     p = _img_para(doc, after_el, item["path"])
-    docxedit.comment(doc, p, p.findall(".//" + qn("w:r")), item["comment"])
+    if item.get("comment"): docxedit.comment(doc, p, p.findall(".//" + qn("w:r")), item["comment"])
     if item.get("caption"):
         cp, _ = docxedit.add_after(p, item["caption"])
         Paragraph(cp, doc._body).alignment = WD_ALIGN_PARAGRAPH.CENTER

@@ -18,7 +18,7 @@ function doPost(e) {
   try { b = JSON.parse(e.postData.contents); } catch (err) { return out_({ok: false, err: 'bad json'}); }
   if (!b || b.key !== P.getProperty('KEY')) return out_({ok: false, err: 'unauthorized'});
   try {
-    const fn = {readAll: readAll_, read: read_, claim: claim_, finish: finish_, upload: upload_, kho: kho_, facts: facts_, factsAdd: factsAdd_, cols: cols_, ping: () => ({ok: true})}[b.action];
+    const fn = {readAll: readAll_, read: read_, claim: claim_, finish: finish_, upload: upload_, kho: kho_, facts: facts_, factsAdd: factsAdd_, imgs: imgs_, imgsAdd: imgsAdd_, cols: cols_, ping: () => ({ok: true})}[b.action];
     if (!fn) return out_({ok: false, err: 'unknown action'});
     return out_(fn(b));
   } catch (err) { return out_({ok: false, err: String(err)}); }
@@ -121,6 +121,28 @@ function factsAdd_(b) {
   if (!rows.length) return {ok: true, n: 0};
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try { const s = factSheet_(); s.getRange(s.getLastRow() + 1, 1, rows.length, FACT_HDR.length).setValues(rows.map(r => r.concat(Array(FACT_HDR.length - r.length).fill('')).slice(0, FACT_HDR.length))); }
+  finally { lock.releaseLock(); }
+  return {ok: true, n: rows.length};
+}
+/** Kho ảnh đã chọn (dùng chung mọi BTV): chủ đề → ảnh + nguồn/giấy phép, để bài sau dùng lại không tốn token. */
+const IMG_TAB = 'Agent - Kho ảnh';
+const IMG_HDR = ['Ngày chọn', 'Chủ đề', 'Ngôn ngữ', 'Chú thích', 'URL ảnh', 'Trang nguồn', 'Giấy phép', 'Tác giả', 'Mã kho VNA', 'Bài', 'Người chạy'];
+function imgSheet_() {
+  const ss = SpreadsheetApp.openById(sheetId_()); let s = ss.getSheetByName(IMG_TAB);
+  if (!s) { s = ss.insertSheet(IMG_TAB); s.appendRow(IMG_HDR); s.setFrozenRows(1); }
+  return s;
+}
+function imgs_(b) {
+  const s = imgSheet_(), n = s.getLastRow(); if (n < 2) return {ok: true, rows: []};
+  const v = s.getRange(2, 1, n - 1, IMG_HDR.length).getValues(), lim = Date.now() - (b.days || 365) * 864e5;
+  return {ok: true, rows: v.filter(r => r[0] instanceof Date && r[0].getTime() >= lim).map(r => ({
+    chu_de: String(r[1]), lang: String(r[2]), caption: String(r[3]), src: String(r[4]), page: String(r[5]), license: String(r[6]), author: String(r[7]), kho_id: String(r[8]), bai: String(r[9])}))};
+}
+function imgsAdd_(b) {
+  const rows = (b.rows || []).filter(r => r && r.length >= 4).map(r => [new Date()].concat(r.slice(0, IMG_HDR.length - 1).map(String)));
+  if (!rows.length) return {ok: true, n: 0};
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try { const s = imgSheet_(); s.getRange(s.getLastRow() + 1, 1, rows.length, IMG_HDR.length).setValues(rows.map(r => r.concat(Array(IMG_HDR.length).fill('')).slice(0, IMG_HDR.length))); }
   finally { lock.releaseLock(); }
   return {ok: true, n: rows.length};
 }
