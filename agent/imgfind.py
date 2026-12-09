@@ -47,7 +47,7 @@ def sheet(cands, path, cols=5, w=260, h=180):
 def find(c, slot, q_en, q_kho, banner, D, extra=()):
     """Thứ tự ứng viên: folder ảnh VNA → kho ảnh CTV (năm trước) → ảnh đã chọn cho bài cùng nhóm → Wikimedia/Openverse."""
     K = kho(c, q_kho)
-    C = order([x for x in K if x.get("vna", True) and shape_ok(x)]) + order([x for x in K if not x.get("vna", True) and shape_ok(x)]) + list(extra)
+    C = (order([x for x in K if x.get("vna", True) and shape_ok(x)]) + order([x for x in K if not x.get("vna", True) and shape_ok(x)]))[:6] + list(extra)[:2]   # chừa ≥2 suất cho ảnh tự do
     C = [x for x in C if not banner or (x["w"] or 0) >= (x["h"] or 1)]   # banner: chỉ ảnh ngang
     qs = q_en if isinstance(q_en, list) else [q_en]; w = qs[0].split()
     qs += [" ".join(w[:3]), " ".join(w[:2])] if len(w) > 2 else []
@@ -61,7 +61,7 @@ def find(c, slot, q_en, q_kho, banner, D, extra=()):
                 if ok and x["full"] not in seen: seen.add(x["full"]); found.append(x)
         if len(found) >= 12: break
     C += order(found)
-    C = C[:20]; p = f"{D}/cand_{slot}.jpg"; sheet(C, p)
+    C = C[:10]; p = f"{D}/cand_{slot}.jpg"; sheet(C, p)   # 10 ứng viên/ô (nguồn ưu tiên đứng trước) – đủ chọn, ảnh lưới nhỏ hơn
     for x in C: x.pop("_b", None)
     return C, p
 def download(c, x, path):

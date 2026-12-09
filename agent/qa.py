@@ -46,6 +46,11 @@ def check_edits(edits, olds, names=None):
             e["ma"] = "CT-B1"
         if e.get("giu_nguyen"): out.append(e); continue
         if e.get("ma") in ("CT-A10", "CT-C2") and not e.get("nguon"): out.append(e); continue   # chỉ đổi mốc năm
+        if e.get("ma") == "CT-A4" and "sapnhap.bando.com.vn" in (e.get("nguon") or ""):
+            try:
+                import dvhc
+                if dvhc.ok(olds.get(e.get("id"), ""), e.get("text") or ""): out.append(e); continue   # khớp bảng chính thức → không cần BTV kiểm
+            except Exception: pass
         if e.get("nguon") and VNA_INFO.search(e["nguon"]): e["nguon"] = ""   # chính bài đang kiểm → không phải nguồn
         if not e.get("nguon"):
             e.update(giu_nguyen=True, ly_do=e["ly_do"] + " (chưa có nguồn)"); moved += 1; out.append(e); continue

@@ -24,6 +24,7 @@ SỬA (sửa thẳng, không đề xuất):
 6. Chi tiết KHÔNG tìm được nguồn sau khi đã tìm hết cách (vd thương hiệu/dịch vụ có ở đó, xếp hạng) → GIỮ NGUYÊN chữ trong bài, KHÔNG xoá, KHÔNG đoán: ghi {"id": n, "giu_nguyen": true, "ma": "...", "ly_do": "chưa có nguồn xác nhận <chi tiết>"} để BTV kiểm.
 Mã: CT-A1 giá · CT-A2 giờ · CT-A3 tình trạng hoạt động · CT-A4 địa chỉ/hành chính · CT-A5 giấy tờ · CT-A6 visa · CT-A7 thông tin VNA · CT-A8 di chuyển · CT-A9 sự kiện · CT-A10 mốc thời gian · CT-A11 giải thưởng/chứng nhận · CT-A12 liên hệ (SĐT/web) · CT-B1 số liệu · CT-B2 chi tiết sai · CT-B3 khoảng cách/thời gian · CT-C2 title/sapo · CT-C4 câu chữ.
 {NGUON_CHUAN}
+{DVHC}
 {TRINH_BAY}
 GỢI Ý TỪ KHOÁ ẢNH cho các ô ảnh cần tìm: {SLOTS}
 

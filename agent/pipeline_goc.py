@@ -7,7 +7,7 @@ from docx import Document
 from core import HOME, get, doc_id, doc_export, claude, fill, gw, log
 from rich import article, text
 from autocheck import check, img_hash, same
-import imgfind, qa, build, docxedit, factcheck
+import imgfind, qa, build, docxedit, factcheck, dvhc
 
 
 def _save(b, p, size=1600, q=85):
@@ -69,6 +69,35 @@ GEN2 = set("du lich travel guide nha hang quan an mon ngon khach san cho choi kh
 def words(*ts): return {w for t in ts for w in re.split(r"[^a-z0-9]+", qa.fold(t or "")) if len(w) >= 3 and w not in GEN2}
 
 
+def img_pages(task, D, per=3):
+    """Ghép (ảnh cũ + lưới ứng viên) của tối đa `per` ô vào 1 ảnh rộng ≤1560px (không bị thu nhỏ khi đọc)."""
+    from PIL import ImageDraw
+    ks = list(task); out = []
+    for i in range(0, len(ks), per):
+        rows = []
+        for k in ks[i:i + per]:
+            v = task[k]; key = tuple(x.get("title") for x in v["cands"])
+            same_as = next((k2 for k2 in ks[:ks.index(k)] if tuple(x.get("title") for x in task[k2]["cands"]) == key), None)
+            g = Image.open(v["sheet"]).convert("RGB") if not same_as else Image.new("RGB", (300, 196), "white")
+            if same_as: ImageDraw.Draw(g).text((8, 90), f"ung vien giong O {same_as}", fill="black"); v["same_as"] = same_as
+            o = Image.new("RGB", (260, max(196, g.height)), "white")
+            if v.get("old") and os.path.exists(v["old"]):
+                t = Image.open(v["old"]).convert("RGB"); t.thumbnail((254, 190)); o.paste(t, (3, 3)); ImageDraw.Draw(o).text((4, 182), "ANH CU", fill="red")
+            row = Image.new("RGB", (260 + g.width, 26 + o.height), (230, 238, 255)); ImageDraw.Draw(row).text((6, 6), f"O {k}", fill="black")
+            row.paste(o, (0, 26)); row.paste(g, (260, 26)); rows.append(row)
+        W = max(r.width for r in rows); H = sum(r.height for r in rows); im = Image.new("RGB", (W, H), "white"); y = 0
+        for r in rows: im.paste(r, (0, y)); y += r.height
+        im.thumbnail((1560, 1560)); fn = f"chon_{i // per + 1}.jpg"; im.save(f"{D}/{fn}", quality=70); out.append(fn)
+    return out
+def dvhc_block(body, en):
+    """Bảng phường/xã cũ → mới cho đúng các địa chỉ trong phần bài (0 token, nguồn chính thức sapnhap.bando.com.vn)."""
+    try: t = dvhc.table(body)
+    except Exception as e: log("tra DVHC lỗi", e); t = ""
+    if not t: return ""
+    return ("BẢNG ĐƠN VỊ HÀNH CHÍNH MỚI (code đã tra sẵn từ " + dvhc.SRC + " – nguồn chính thức, DÙNG TRỰC TIẾP, KHÔNG tìm lại):\n" + t +
+            "\nĐịa chỉ còn tên phường/xã cũ hoặc cấp quận/huyện → sửa sang đơn vị mới theo bảng (ma CT-A4, nguon = " + dvhc.SRC + "), bỏ cấp quận/huyện" +
+            ("; bài tiếng Anh viết không dấu + \"Ward\"/\"Commune\" (vd An Hai Ward, Da Nang City)" if en else "") +
+            ". Dòng \"bị chia vào\": dùng 1 lần tìm theo số nhà/tên đường để chọn đúng phường; không chắc thì giu_nguyen.\n")
 def run(c, tab, row, R, who, C):
     g = lambda k: R[C[k] - 1].strip() if k in C else ""
     meta = {k: g(k) for k in c["cols"]["goc"]}; meta.update(tab=tab, row=row)
@@ -171,7 +200,7 @@ def run(c, tab, row, R, who, C):
             if not (resume and os.path.exists(fn)):
                 if os.path.exists(D + "/edits.json"): os.remove(D + "/edits.json")
                 r = claude(c, fill("check_rewrite.md", TODAY=today, MONTH=month, CACHE_DAYS=days, SLOTS=slot_txt if ci == 0 else "(không có)",
-                                             NGUON_CHUAN=fill("nguon_chuan.md"), TRINH_BAY=fill("trinh_bay_en.md" if EN else "trinh_bay_vi.md")), D,
+                                             NGUON_CHUAN=fill("nguon_chuan.md"), DVHC=dvhc_block(body, EN), TRINH_BAY=fill("trinh_bay_en.md" if EN else "trinh_bay_vi.md")), D,
                            tools="Read,Write,WebSearch,WebFetch", max_turns=lim.get("max_turns_check", 150))
                 for k in ("in", "out", "sec"): usage[k] += r[k]
                 log(f"  [{slug}] kiểm chứng+sửa phần {ci + 1}/{len(chunks)} ({nguon}, {len(part)} đoạn): vào {r['in']} / ra {r['out']} token, {r['sec']}s")
@@ -257,7 +286,13 @@ def run(c, tab, row, R, who, C):
                        "cands": [{"#": i + 1, **{kk: x.get(kk) for kk in ("src", "title", "license", "author", "date", "w", "h")}} for i, x in enumerate(cands)], "_c": cands}
         if task:
             json.dump({k: {kk: vv for kk, vv in v.items() if kk != "_c"} for k, v in task.items()}, open(D + "/img_task.json", "w"), ensure_ascii=False, indent=0)
-            r = {"in": 0, "out": 0, "sec": 0} if resume and os.path.exists(D + "/img_choice.json") else claude(c, fill("images.md", LANG="TIẾNG ANH (bài tiếng Anh)" if EN else "TIẾNG VIỆT"), D, tools="Read,Write,WebSearch", max_turns=lim["max_turns_img"])
+            pages = img_pages(task, D)   # gộp lưới ứng viên + ảnh cũ của tối đa 3 ô vào 1 ảnh → Agent đọc hết trong 1 lượt
+            sq = lambda t: " ".join(str(t).split())[:260]
+            tx = "\n".join(f"- Ô {k} | {v['why']} | chủ đề: {v['topic']} | đoạn: {sq(v['context'])}\n  ứng viên: " +
+                           (f"giống ô {v['same_as']}" if v.get("same_as") else "; ".join(f"#{x['#']} {x['src'][:22]} {x.get('w') or '?'}x{x.get('h') or '?'}" for x in v["cands"])) for k, v in task.items())
+            r = {"in": 0, "out": 0, "sec": 0} if resume and os.path.exists(D + "/img_choice.json") else claude(
+                c, fill("images.md", LANG="TIẾNG ANH (bài tiếng Anh)" if EN else "TIẾNG VIỆT", PAGES=", ".join(pages), TASK=tx), D,
+                tools="Read,Write", model=lim.get("model_img", "haiku"), max_turns=lim.get("max_turns_img", 8))
             for k in ("in", "out", "sec"): usage[k] += r[k]
             log(f"  [{slug}] chọn ảnh ({len(task)} ô, {len(slots) - len(task)} ô dùng kho ảnh): vào {r['in']} / ra {r['out']} token, {r['sec']}s")
             ch = json.load(open(D + "/img_choice.json", encoding="utf-8"))
@@ -274,7 +309,7 @@ def run(c, tab, row, R, who, C):
                         saved.append([v["topic"], meta["lang"], re.sub(r"\s*\((?:Nguồn|Source)[^)]*\)\s*$", "", x.get("caption") or ""), cd.get("dl") or cd.get("full", ""), cd.get("page", ""),
                                       cd.get("license", ""), cd.get("author", "") or (credit(cd) if cd.get("kho_id") else ""), cd.get("kho_id", ""), meta["url"], who])
             if not placed:
-                bq = x.get("ban_quyen"); ga = x.get("gen_ai"); msg = f"Cần BTV xử lý ảnh · {v['why']}: không có ảnh đạt chuẩn (đúng nội dung, ngang/vuông ≥1000px, không trùng)."
+                bq = x.get("ban_quyen"); ga = x.get("gen_ai"); msg = f"Cần BTV xử lý ảnh · {v['why']}: không có ảnh đạt chuẩn (đúng nội dung, ngang/vuông ≥1000px, không trùng) trong kho VNA/CTV/kho đã chọn/ảnh tự do. Tìm ảnh xin phép tác giả hoặc mua theo tab Checklist Ảnh."
                 if bq: msg += f" Xin phép: {bq.get('chu_so_huu','')} – {bq.get('link','')} ({bq.get('lien_he','')}). Tin nhắn mẫu: \"{bq.get('tin_nhan','')}\""
                 if ga: msg += f" Hoặc gen ảnh AI (không ghi nguồn), prompt: \"{ga}\""
                 target = refs[n].get("img") if k.startswith("img:") else refs[n]["end"]

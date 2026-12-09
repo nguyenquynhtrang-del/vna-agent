@@ -105,7 +105,6 @@ function kho_(b) {
   roots.forEach(r => rid[r.id] = r);
   const folders = [], seen = {}, add = (id, name, r) => { if (!seen[id] && folders.length < 6) { seen[id] = 1; folders.push({id: id, name: name, root: r}); } };
   const lq = q.toLowerCase();
-  roots.forEach(r => { if (r.dname && r.dname.toLowerCase().indexOf(lq) >= 0) add(r.id, r.dname, r); });   // folder gốc có tên chứa địa danh (vd "Ảnh Hà Nội, Đà Nẵng…")
   roots.forEach(r => { if (!r.dname) return; try { (Drive.Files.list(Object.assign({q: `'${r.id}' in parents and mimeType='application/vnd.google-apps.folder' and name contains '${q}' and trashed=false`, fields: 'files(id,name)', pageSize: 5}, opt)).files || []).forEach(f => add(f.id, f.name, r)); } catch (e) {} });
   if (folders.length < 3) {   // thư mục cấp 2 (vd "6. Vietnam Destinations / Miền Trung / Đà Nẵng")
     roots.forEach(r => {
@@ -117,6 +116,7 @@ function kho_(b) {
       } catch (e) {}
     });
   }
+  roots.forEach(r => { if (r.dname && r.dname.toLowerCase().indexOf(lq) >= 0) add(r.id, r.dname, r); });   // folder gốc tên chứa nhiều địa danh (vd "Ảnh Hà Nội, Đà Nẵng…") → xếp sau folder con đúng tên
   const items = [];
   folders.forEach(fd => {
     let fs = []; try { fs = Drive.Files.list(Object.assign({q: `'${fd.id}' in parents and mimeType contains 'image/' and trashed=false`, fields: 'files(id,name,thumbnailLink,imageMediaMetadata(width,height))', pageSize: Math.min(b.n || 15, 30)}, opt)).files || []; } catch (e) {}
