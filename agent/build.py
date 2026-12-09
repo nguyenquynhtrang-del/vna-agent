@@ -11,6 +11,9 @@ from docxbuild import setup, plain_par, r_el, picture_run
 import docxedit
 
 
+NUM = re.compile(r"^\s*\d+(?:\.\d+)*\.?\s+")
+
+
 def level(t, s):
     """Web VNA đánh mọi tiêu đề con là h2 → suy cấp theo số thứ tự: "1." H2 · "1.1." H3 · "1.1.1." H4."""
     if t == "h1": return "1"
@@ -19,7 +22,7 @@ def level(t, s):
     return t[1]
 
 
-def build_plain(d, old_img):
+def build_plain(d, old_img, strip_num=False):
     """Trả về (doc, refs): refs[n] = {"img": p ảnh, "cap": p caption, "end": phần tử cuối của khối n}."""
     B = d["blocks"]; doc = Document(); setup(doc)
     s = doc.sections[0]; s.left_margin = s.right_margin = Cm(2.2)
@@ -30,7 +33,8 @@ def build_plain(d, old_img):
     while i < len(B):
         n = i + 1; x = B[i]; t = x["t"]
         if t in ("h1", "h2", "h3", "h4"):
-            p = doc.add_paragraph(style="Heading " + level(t, text(x["runs"]))); plain_par(p, x["runs"]); refs[n] = {"end": p._p}
+            ht = text(x["runs"]); p = doc.add_paragraph(style="Heading " + level(t, ht)); plain_par(p, x["runs"]); refs[n] = {"end": p._p}
+            if strip_num and t != "h1" and NUM.match(ht): docxedit.replace_text(p._p, NUM.sub("", ht, 1))   # quy chuẩn TA: heading không đánh số
         elif t == "img":
             p = doc.add_paragraph(); center(p); path = old_img(n)
             if path: picture_run(p, path)

@@ -20,9 +20,21 @@ def openverse(q, n=10):
              "license":f"{(x.get('license') or '').upper()} {x.get('license_version') or ''}".strip(),"author":(x.get("creator") or "")[:60],"date":"","page":x.get("foreign_landing_url","")} for x in j.get("results",[])]
 def kho(c, q):
     if not q: return []
-    j = gw(c, "kho", q=q, n=15)
-    return [{"src":"Kho ảnh VNA","title":f"{x['folder']}/{x['name']}","kho_id":x["id"],"_b":base64.b64decode(x["b64"]),"w":x.get("w") or 0,"h":x.get("h") or 0,
-             "license":"Kho ảnh nội bộ VNA","author":"","date":"","page":""} for x in (j.get("items") or [])] if j.get("ok") else []
+    ws = q.split(); tries = [q] + ([" ".join(ws[-2:]), " ".join(ws[:2])] if len(ws) > 2 else [])   # "Cầu Rồng Đà Nẵng" → thử thêm "Đà Nẵng"
+    for t in dict.fromkeys(tries):
+        j = gw(c, "kho", q=t, n=15)
+        if j.get("items"): break
+    return [{"src":("Kho ảnh VNA" if x.get("vna", True) else "Kho ảnh CTV") + (f" ({x['kho']})" if x.get("kho") else ""),"title":f"{x['folder']}/{x['name']}","kho_id":x["id"],
+             "vna":x.get("vna", True),"kho":x.get("kho",""),"_b":base64.b64decode(x["b64"]),"w":x.get("w") or 0,"h":x.get("h") or 0,
+             "license":"Kho ảnh nội bộ VNA" if x.get("vna", True) else "Kho ảnh CTV","author":"","date":"","page":""} for x in (j.get("items") or [])] if j.get("ok") else []
+def shape_ok(x, minw=1000):
+    """Tiêu chí ảnh: ngang ≥1000px; không có ảnh ngang thì ảnh vuông (ảnh quán/hotel trên FB thường vuông). Loại ảnh dọc, ảnh nhỏ.
+    Kích thước chưa biết (0) → giữ lại, Agent xem lưới ảnh."""
+    w, h = x.get("w") or 0, x.get("h") or 0
+    if not w or not h: return True
+    return w >= minw and w >= 0.9 * h
+def order(C):   # ảnh ngang trước, vuông sau (giữ thứ tự nguồn trong mỗi nhóm)
+    return sorted(C, key=lambda x: 0 if not x.get("h") or x["w"] > 1.1 * x["h"] else 1)
 def sheet(cands, path, cols=5, w=260, h=180):
     rows = max(1, (len(cands) + cols - 1) // cols); im = Image.new("RGB", (cols * w, rows * (h + 16)), "white"); d = ImageDraw.Draw(im)
     for k, c in enumerate(cands):
@@ -32,8 +44,10 @@ def sheet(cands, path, cols=5, w=260, h=180):
             x, y = (k % cols) * w, (k // cols) * (h + 16); im.paste(t, (x + 3, y + 3)); d.text((x + 4, y + h), f"#{k+1}", fill="red")
         except Exception: c["_bad"] = True
     im.save(path, quality=65)
-def find(c, slot, q_en, q_kho, banner, D):
-    C = kho(c, q_kho)
+def find(c, slot, q_en, q_kho, banner, D, extra=()):
+    """Thứ tự ứng viên: folder ảnh VNA → kho ảnh CTV (năm trước) → ảnh đã chọn cho bài cùng nhóm → Wikimedia/Openverse."""
+    K = kho(c, q_kho)
+    C = order([x for x in K if x.get("vna", True) and shape_ok(x)]) + order([x for x in K if not x.get("vna", True) and shape_ok(x)]) + list(extra)
     C = [x for x in C if not banner or (x["w"] or 0) >= (x["h"] or 1)]   # banner: chỉ ảnh ngang
     qs = q_en if isinstance(q_en, list) else [q_en]; w = qs[0].split()
     qs += [" ".join(w[:3]), " ".join(w[:2])] if len(w) > 2 else []
@@ -43,11 +57,10 @@ def find(c, slot, q_en, q_kho, banner, D):
             try: r = f(q)
             except Exception: r = []
             for x in r:
-                ok = (x["w"] or 0) >= (1200 if banner else 900) and (not banner or x["w"] >= x["h"])
+                ok = shape_ok(x, 1200 if banner else 1000) and (not banner or x["w"] >= x["h"])
                 if ok and x["full"] not in seen: seen.add(x["full"]); found.append(x)
         if len(found) >= 12: break
-    for x in found:
-        if (x["w"] or 0) >= (1200 if banner else 900) and (not banner or x["w"] >= x["h"]): C.append(x)
+    C += order(found)
     C = C[:20]; p = f"{D}/cand_{slot}.jpg"; sheet(C, p)
     for x in C: x.pop("_b", None)
     return C, p

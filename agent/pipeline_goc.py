@@ -49,6 +49,26 @@ def to_full(edits, texts, D):
     return out
 
 
+# ---- ghi nguồn ảnh theo hướng dẫn "Thay ảnh | VNA": "Nguồn: <tác giả/đơn vị>", ảnh kho miễn phí ghi tên kho, KHÔNG ghi "Internet"
+def orig_url(u):
+    """URL ảnh thumbnail Wikimedia → URL file gốc (để truy dấu)."""
+    m = re.match(r"https://(?:upload|thumb)\.wikimedia\.org/wikipedia/commons/thumb/(.+)/[^/]+$", u or "")
+    return f"https://upload.wikimedia.org/wikipedia/commons/{m.group(1)}" if m else (u or "")
+def img_url(cd): return f"https://drive.google.com/file/d/{cd['kho_id']}/view" if cd.get("kho_id") else orig_url(cd.get("full") or cd.get("dl") or cd.get("src_url") or "")
+def credit(cd):
+    if cd.get("kho_id"): return "Vietnam Airlines" if cd.get("vna", True) else (cd.get("kho") or "Kho ảnh CTV")
+    a = re.sub(r"\s*\(more photos\)", "", cd.get("author") or "").strip()
+    pg = (cd.get("page") or "") + " " + (cd.get("src") or "")
+    site = "Wikimedia Commons" if "wikimedia" in pg.lower() else "Flickr" if "flickr" in pg.lower() else (cd.get("src") or "").replace("Openverse/", "").strip().title() or "Wikimedia Commons"
+    return f"{a}/{site}" if a else site
+def with_src(cap, cd, en):
+    cap = re.sub(r"\s*\((?:Nguồn|Source|Photo|Ảnh)\s*:[^)]*\)\.?\s*$", "", cap or "").rstrip(" .")
+    tag = f"({'Source' if en else 'Nguồn'}: {credit(cd)})"
+    return f"{cap} {tag}" if cap else tag
+GEN2 = set("du lich travel guide nha hang quan an mon ngon khach san cho choi khu vui tre em dia diem kinh nghiem top best things food restaurant restaurants hotel hotels the and for with from city thanh pho tai gan nhung cac".split())
+def words(*ts): return {w for t in ts for w in re.split(r"[^a-z0-9]+", qa.fold(t or "")) if len(w) >= 3 and w not in GEN2}
+
+
 def run(c, tab, row, R, who, C):
     g = lambda k: R[C[k] - 1].strip() if k in C else ""
     meta = {k: g(k) for k in c["cols"]["goc"]}; meta.update(tab=tab, row=row)
@@ -59,6 +79,7 @@ def run(c, tab, row, R, who, C):
     today = time.strftime(c["today_fmt"]); month = time.strftime("%m/%Y")
     use_docs = meta["docs_status"] == "Còn" and meta["anh"] == "Đúng" and doc_id(meta["docs_cu"])
     need_img = (not use_docs) and "ảnh" in meta["next"].lower()
+    EN = "anh" in qa.fold(meta["lang"])   # bài tiếng Anh: quy chuẩn trình bày + "Source:"
     plan = {"img": {}, "add": {}, "notes": {}}; slots = {}; refs = {}; B = []
     # ---- 1. nguồn bài (0 token)
     if use_docs:
@@ -70,7 +91,7 @@ def run(c, tab, row, R, who, C):
         for n, x in [(i, b) for i, b in enumerate(B, 1) if b["t"] == "img"]:
             try: b = get(x["src"], 60, raw=True); _save(b, f"{D}/old/{n}.jpg", 1000, 72); H[n] = img_hash(b)
             except Exception: broken.append(n)
-        doc, refs = build.build_plain(d, lambda n: f"{D}/old/{n}.jpg" if os.path.exists(f"{D}/old/{n}.jpg") else None)
+        doc, refs = build.build_plain(d, lambda n: f"{D}/old/{n}.jpg" if os.path.exists(f"{D}/old/{n}.jpg") else None, strip_num=EN)
         nguon = "dựng lại từ bài web" + (" (Docs cũ đã xoá)" if meta["docs_status"] != "Còn" else "")
         if need_img:   # ảnh BTV đã thay ở Docs cũ → khớp thứ tự với web; ảnh vỡ/thiếu → tìm ảnh mới
             dimg = []
@@ -149,7 +170,8 @@ def run(c, tab, row, R, who, C):
             fn = D + f"/edits_{ci + 1}.json"
             if not (resume and os.path.exists(fn)):
                 if os.path.exists(D + "/edits.json"): os.remove(D + "/edits.json")
-                r = claude(c, fill("check_rewrite.md", TODAY=today, MONTH=month, CACHE_DAYS=days, SLOTS=slot_txt if ci == 0 else "(không có)"), D,
+                r = claude(c, fill("check_rewrite.md", TODAY=today, MONTH=month, CACHE_DAYS=days, SLOTS=slot_txt if ci == 0 else "(không có)",
+                                             NGUON_CHUAN=fill("nguon_chuan.md"), TRINH_BAY=fill("trinh_bay_en.md" if EN else "trinh_bay_vi.md")), D,
                            tools="Read,Write,WebSearch,WebFetch", max_turns=lim.get("max_turns_check", 150))
                 for k in ("in", "out", "sec"): usage[k] += r[k]
                 log(f"  [{slug}] kiểm chứng+sửa phần {ci + 1}/{len(chunks)} ({nguon}, {len(part)} đoạn): vào {r['in']} / ra {r['out']} token, {r['sec']}s")
@@ -189,57 +211,83 @@ def run(c, tab, row, R, who, C):
     for n, it in plan["add"].items(): build.add_image(doc, refs[n]["end"], it)
     nimg = sum(1 for it in plan["img"].values() if it.get("comment")) + len(plan["add"])
     if slots:
-        def srcline(cd): return cd.get("src", "") + (f", {cd['license']}" if cd.get("license") else "") + (f", {cd['author']}" if cd.get("author") else "") + (f" – {cd['page']}" if cd.get("page") else "")
         def place(k, item):
             n = int(k.split(":")[1]); (build.replace_image(doc, refs[n], item) if k.startswith("img:") else build.add_image(doc, refs.get(n + 1, refs[n])["end"], item))
+        def note(k, why, ly_do, cd, bai=""):
+            return (("Đã thêm ảnh" if k.startswith("add:") else "Đã thay ảnh") + f" | {why}" + (f" · {ly_do}" if ly_do else "")
+                    + f" | Ảnh: {img_url(cd)}" + (f" | Giấy phép: {cd['license']}" if cd.get("license") else "")
+                    + (f" | Lấy từ bài: {bai}" if bai and bai != meta["url"] else "") + (" | Cần BTV ghi đúng tên tác giả vào dòng Nguồn" if cd.get("kho_id") and not cd.get("vna", True) else ""))
+        kept = [H[n] for n in (webs if need_img else []) if H.get(n) and f"img:{n}" not in slots and n not in plan["img"]]
+        def dup(p):   # trong 1 bài không có 2 ảnh giống y hệt nhau
+            h = img_hash(open(p, "rb").read()); d_ = any(same(h, x) for x in kept)
+            if not d_: kept.append(h)
+            return d_
         # kho ảnh dùng chung: chủ đề đã có ảnh được chọn → dùng lại luôn (0 token), không trùng ảnh trong cùng bài
         try: lib = gw(c, "imgs", days=c.get("kho_anh_days", 365)).get("rows", [])
         except Exception as e: lib = []; log("kho ảnh lỗi", e)
         used = set(); saved = []; task = {}
         for k, v in slots.items():
             q = aq.get(k, {}); en = q.get("en") or [v.get("q") or meta["kw"]]; en = en if isinstance(en, list) else [en]; topic = en[0]
-            hit = next((x for x in lib if qa.fold(x["chu_de"]) == qa.fold(topic) and x["src"] not in used), None)
-            # kho ảnh VNA luôn ưu tiên: ảnh trong kho đã chọn không phải của VNA mà folder ảnh VNA có ảnh chủ đề này → chọn lại từ folder VNA
-            if hit and not hit["kho_id"] and (q.get("kho") or topic):
+            qk = q.get("kho") or v.get("q") or topic
+            hit = next((x for x in lib if qa.fold(x["chu_de"]) == qa.fold(topic) and x["src"] not in used and x["lang"] == meta["lang"]), None)   # khác ngôn ngữ → đưa vào ứng viên để viết caption mới
+            # folder ảnh VNA luôn ưu tiên: ảnh kho đã chọn không phải của VNA mà folder VNA có ảnh chủ đề này → chọn lại từ folder VNA
+            if hit and not hit["kho_id"]:
                 try:
-                    if imgfind.kho(c, q.get("kho") or topic): hit = None
+                    if imgfind.kho(c, qk): hit = None
                 except Exception: pass
             if hit:
                 try:
-                    p = f"{D}/new_{k.replace(':', '_')}.jpg"; imgfind.download(c, {"kho_id": hit["kho_id"], "dl": hit["src"], "full": hit["src"]} if hit["kho_id"] else {"dl": hit["src"], "full": hit["src"]}, p)
-                    used.add(hit["src"])
-                    cap = hit["caption"] if hit["lang"] == meta["lang"] else None
-                    place(k, {"path": p, "caption": cap, "comment": ("Đã thêm ảnh" if k.startswith("add:") else "Đã thay ảnh") + f" | {v['why']} · dùng lại kho ảnh (đã chọn cho bài {hit['bai']}) | Nguồn ảnh: {hit['license']}, {hit['author']} – {hit['page'] or hit['src']}"})
-                    nimg += 1; continue
+                    cd = {"kho_id": hit["kho_id"], "dl": hit["src"], "full": hit["src"], "license": hit["license"], "author": hit["author"], "page": hit["page"]}
+                    p = f"{D}/new_{k.replace(':', '_')}.jpg"; imgfind.download(c, cd, p)
+                    if not dup(p):
+                        used.add(hit["src"])
+                        place(k, {"path": p, "caption": with_src(hit["caption"] or ctx(k)[:90], cd, EN), "comment": note(k, v["why"], "dùng lại Kho ảnh", cd, hit["bai"])})
+                        nimg += 1; continue
                 except Exception as e: log("dùng kho ảnh lỗi", e)
             n = int(k.split(":")[1])
-            cands, sp = imgfind.find(c, k.replace(":", "_"), en, q.get("kho") or v.get("q") or topic, False, D)   # luôn tra folder ảnh VNA trước
+            # lấy chéo: ảnh đã chọn cho các bài cùng nhóm (cùng địa danh/chủ đề) → đưa vào ứng viên
+            kw_ = words(topic, qk, meta["kw"])
+            rel = [{"src": "Kho ảnh đã chọn", "title": x["chu_de"], "thumb": x["src"], "full": x["src"], "dl": x["src"], "license": x["license"],
+                    "author": x["author"], "page": x["page"], "date": "", "w": 0, "h": 0, "bai": x["bai"]}
+                   for x in lib if not x["kho_id"] and x["src"] not in used and kw_ & words(x["chu_de"], x["bai"])][:6]
+            cands, sp = imgfind.find(c, k.replace(":", "_"), en, qk, False, D, extra=rel)   # folder ảnh VNA/CTV trước
             cands = [x for x in cands if x.get("full") not in used]
             old = f"{D}/old/{n}.jpg" if k.startswith("img:") and os.path.exists(f"{D}/old/{n}.jpg") else None
             task[k] = {"why": v["why"], "old": old, "context": ctx(k), "sheet": sp, "topic": topic,
-                       "cands": [{"#": i + 1, **{kk: x[kk] for kk in ("src", "title", "license", "author", "date", "w", "h")}} for i, x in enumerate(cands)], "_c": cands}
+                       "cands": [{"#": i + 1, **{kk: x.get(kk) for kk in ("src", "title", "license", "author", "date", "w", "h")}} for i, x in enumerate(cands)], "_c": cands}
         if task:
             json.dump({k: {kk: vv for kk, vv in v.items() if kk != "_c"} for k, v in task.items()}, open(D + "/img_task.json", "w"), ensure_ascii=False, indent=0)
-            r = {"in": 0, "out": 0, "sec": 0} if resume and os.path.exists(D + "/img_choice.json") else claude(c, fill("images.md"), D, tools="Read,Write,WebSearch", max_turns=lim["max_turns_img"])
+            r = {"in": 0, "out": 0, "sec": 0} if resume and os.path.exists(D + "/img_choice.json") else claude(c, fill("images.md", LANG="TIẾNG ANH (bài tiếng Anh)" if EN else "TIẾNG VIỆT"), D, tools="Read,Write,WebSearch", max_turns=lim["max_turns_img"])
             for k in ("in", "out", "sec"): usage[k] += r[k]
             log(f"  [{slug}] chọn ảnh ({len(task)} ô, {len(slots) - len(task)} ô dùng kho ảnh): vào {r['in']} / ra {r['out']} token, {r['sec']}s")
             ch = json.load(open(D + "/img_choice.json", encoding="utf-8"))
         else: ch = {}; log(f"  [{slug}] ảnh: {len(slots)} ô dùng lại kho ảnh, 0 token")
         for k, v in task.items():
-            x = ch.get(k, {}); pick = x.get("chon"); n = int(k.split(":")[1])
+            x = ch.get(k, {}); pick = x.get("chon"); n = int(k.split(":")[1]); placed = False
             if pick and 1 <= int(pick) <= len(v["_c"]):
                 cd = v["_c"][int(pick) - 1]; p = f"{D}/new_{k.replace(':', '_')}.jpg"; imgfind.download(c, cd, p)
-                place(k, {"path": p, "caption": x.get("caption"), "comment": ("Đã thêm ảnh" if k.startswith("add:") else "Đã thay ảnh") + f" | {v['why']} · {x.get('ly_do', '')} | Nguồn ảnh: {srcline(cd)}"}); nimg += 1
-                saved.append([v["topic"], meta["lang"], x.get("caption") or "", cd.get("dl") or cd.get("full", ""), cd.get("page", ""), cd.get("license", ""), cd.get("author", ""), cd.get("kho_id", ""), meta["kw"], who])
-            else:
-                bq = x.get("ban_quyen"); ga = x.get("gen_ai"); msg = f"Cần BTV xử lý ảnh · {v['why']}: không có ảnh tự do đúng nội dung."
+                if dup(p): log(f"  [{slug}] {k}: ảnh chọn trùng y hệt ảnh khác trong bài → bỏ")
+                else:
+                    place(k, {"path": p, "caption": with_src(x.get("caption"), cd, EN), "comment": note(k, v["why"], x.get("ly_do", ""), cd, cd.get("bai", ""))}); nimg += 1; placed = True
+                    used.add(cd.get("full"))
+                    if not cd.get("bai"):
+                        saved.append([v["topic"], meta["lang"], re.sub(r"\s*\((?:Nguồn|Source)[^)]*\)\s*$", "", x.get("caption") or ""), cd.get("dl") or cd.get("full", ""), cd.get("page", ""),
+                                      cd.get("license", ""), cd.get("author", "") or (credit(cd) if cd.get("kho_id") else ""), cd.get("kho_id", ""), meta["url"], who])
+            if not placed:
+                bq = x.get("ban_quyen"); ga = x.get("gen_ai"); msg = f"Cần BTV xử lý ảnh · {v['why']}: không có ảnh đạt chuẩn (đúng nội dung, ngang/vuông ≥1000px, không trùng)."
                 if bq: msg += f" Xin phép: {bq.get('chu_so_huu','')} – {bq.get('link','')} ({bq.get('lien_he','')}). Tin nhắn mẫu: \"{bq.get('tin_nhan','')}\""
-                if ga: msg += f" Hoặc gen ảnh AI (ghi rõ ảnh AI), prompt: \"{ga}\""
+                if ga: msg += f" Hoặc gen ảnh AI (không ghi nguồn), prompt: \"{ga}\""
                 target = refs[n].get("img") if k.startswith("img:") else refs[n]["end"]
                 if target is not None and target.tag == qn_p(): docxedit.comment(doc, target, [], msg)
         if saved:
             try: gw(c, "imgsAdd", rows=saved)
             except Exception as e: log("lưu kho ảnh lỗi", e)
+    if need_img:
+        inet = [n for n in webs if f"img:{n}" not in slots and n not in plan["img"] and n < len(B) and B[n]["t"] == "p"
+                and re.search(r"\((?:Nguồn|Source)\s*:\s*Internet", text(B[n]["runs"]), re.I)]
+        if inet and refs[inet[0]].get("img") is not None:
+            docxedit.comment(doc, refs[inet[0]]["img"], [], f"Cần BTV kiểm nguồn ảnh: {len(inet)} ảnh giữ nguyên đang ghi 'Nguồn: Internet' (ảnh số "
+                             + ", ".join(str(webs.index(n) + 1) for n in inet) + "). Theo hướng dẫn Thay ảnh VNA không ghi Internet → ghi đúng tên đơn vị/tác giả, hoặc thay ảnh.")
     # ---- 5. lưu + tải lên
     out = f"{D}/{slug}_agent.docx"; doc.save(out); mb = docxedit.shrink(out)
     log(f"  [{slug}] file Docs: {mb[0]} → {mb[1]} MB")

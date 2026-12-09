@@ -77,6 +77,22 @@ function upload_(b) {
   const f = Drive.Files.create({name: b.title, mimeType: 'application/vnd.google-apps.document', parents: [P.getProperty('FOLDER_ID')]}, blob, {supportsAllDrives: true});
   return {ok: true, id: f.id, url: 'https://docs.google.com/document/d/' + f.id + '/edit'};
 }
+/** Các kho ảnh Agent tra: KHO_ID (Ảnh Du lịch VNA 2025-2026) + mọi dòng ở tab "Checklist Ảnh" có cột B là link folder Drive và cột C = VNA/CTV.
+ *  Thêm/bớt kho chỉ cần sửa tab đó (cache 10 phút). */
+function khoRoots_() {
+  const cache = CacheService.getScriptCache(), hit = cache.get('khoRoots');
+  if (hit) return JSON.parse(hit);
+  const roots = [{id: P.getProperty('KHO_ID'), name: 'Ảnh Du lịch VNA (2025 - 2026)', vna: true}];
+  try {
+    sh_('Checklist Ảnh').getDataRange().getDisplayValues().forEach(r => {
+      const m = String(r[1] || '').match(/folders\/([\w-]{20,})/), t = String(r[2] || '').trim().toUpperCase();
+      if (m && (t == 'VNA' || t == 'CTV') && !roots.some(x => x.id == m[1])) roots.push({id: m[1], name: String(r[0] || t).trim(), vna: t == 'VNA'});
+    });
+  } catch (e) {}
+  roots.forEach(r => { try { r.dname = Drive.Files.get(r.id, {fields: 'name', supportsAllDrives: true}).name; } catch (e) { r.dname = ''; } });   // folder không truy cập được → dname rỗng → bỏ qua
+  cache.put('khoRoots', JSON.stringify(roots), 600);
+  return roots;
+}
 /** Kho ảnh VNA: tìm thư mục con theo tên (vd "Hạ Long"), trả về danh sách ảnh + thumbnail base64 (w=300) hoặc 1 ảnh lớn (id + w). */
 function kho_(b) {
   const tok = ScriptApp.getOAuthToken();
@@ -85,18 +101,32 @@ function kho_(b) {
     const r = UrlFetchApp.fetch(f.thumbnailLink.replace(/=s\d+$/, '=s' + (b.w || 1600)), {headers: {Authorization: 'Bearer ' + tok}, muteHttpExceptions: true});
     return {ok: r.getResponseCode() == 200, name: f.name, b64: Utilities.base64Encode(r.getContent())};
   }
-  const root = P.getProperty('KHO_ID'), q = String(b.q || '').replace(/'/g, "\\'");
-  const folders = Drive.Files.list({q: `'${root}' in parents and mimeType='application/vnd.google-apps.folder' and name contains '${q}' and trashed=false`, fields: 'files(id,name)', pageSize: 5, supportsAllDrives: true, includeItemsFromAllDrives: true}).files || [];
+  const q = String(b.q || '').replace(/'/g, "\\'"), roots = khoRoots_(), rid = {}, opt = {supportsAllDrives: true, includeItemsFromAllDrives: true};
+  roots.forEach(r => rid[r.id] = r);
+  const folders = [], seen = {}, add = (id, name, r) => { if (!seen[id] && folders.length < 6) { seen[id] = 1; folders.push({id: id, name: name, root: r}); } };
+  const lq = q.toLowerCase();
+  roots.forEach(r => { if (r.dname && r.dname.toLowerCase().indexOf(lq) >= 0) add(r.id, r.dname, r); });   // folder gốc có tên chứa địa danh (vd "Ảnh Hà Nội, Đà Nẵng…")
+  roots.forEach(r => { if (!r.dname) return; try { (Drive.Files.list(Object.assign({q: `'${r.id}' in parents and mimeType='application/vnd.google-apps.folder' and name contains '${q}' and trashed=false`, fields: 'files(id,name)', pageSize: 5}, opt)).files || []).forEach(f => add(f.id, f.name, r)); } catch (e) {} });
+  if (folders.length < 3) {   // thư mục cấp 2 (vd "6. Vietnam Destinations / Miền Trung / Đà Nẵng")
+    roots.forEach(r => {
+      if (!r.dname || folders.length >= 6) return;
+      try {
+        const subs = (Drive.Files.list(Object.assign({q: `'${r.id}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false`, fields: 'files(id)', pageSize: 40}, opt)).files || []).map(f => `'${f.id}' in parents`);
+        for (let k = 0; k < subs.length && folders.length < 6; k += 20)
+          (Drive.Files.list(Object.assign({q: `(${subs.slice(k, k + 20).join(' or ')}) and mimeType='application/vnd.google-apps.folder' and name contains '${q}' and trashed=false`, fields: 'files(id,name)', pageSize: 5}, opt)).files || []).forEach(f => add(f.id, f.name, r));
+      } catch (e) {}
+    });
+  }
   const items = [];
   folders.forEach(fd => {
-    const fs = Drive.Files.list({q: `'${fd.id}' in parents and mimeType contains 'image/' and trashed=false`, fields: 'files(id,name,thumbnailLink,imageMediaMetadata(width,height))', pageSize: Math.min(b.n || 15, 30), supportsAllDrives: true, includeItemsFromAllDrives: true}).files || [];
+    let fs = []; try { fs = Drive.Files.list(Object.assign({q: `'${fd.id}' in parents and mimeType contains 'image/' and trashed=false`, fields: 'files(id,name,thumbnailLink,imageMediaMetadata(width,height))', pageSize: Math.min(b.n || 15, 30)}, opt)).files || []; } catch (e) {}
     fs.forEach(f => {
       if (!f.thumbnailLink) return;
       const r = UrlFetchApp.fetch(f.thumbnailLink.replace(/=s\d+$/, '=s300'), {headers: {Authorization: 'Bearer ' + tok}, muteHttpExceptions: true});
-      if (r.getResponseCode() == 200) items.push({id: f.id, name: f.name, folder: fd.name, w: (f.imageMediaMetadata || {}).width, h: (f.imageMediaMetadata || {}).height, b64: Utilities.base64Encode(r.getContent())});
+      if (r.getResponseCode() == 200) items.push({id: f.id, name: f.name, folder: fd.name, kho: fd.root.name, vna: fd.root.vna, w: (f.imageMediaMetadata || {}).width, h: (f.imageMediaMetadata || {}).height, b64: Utilities.base64Encode(r.getContent())});
     });
   });
-  return {ok: true, folders: folders.map(f => f.name), items: items};
+  return {ok: true, folders: folders.map(f => f.root.name + ' / ' + f.name), items: items};
 }
 /** Kho thông tin đã kiểm chứng (dùng chung mọi BTV, tránh tìm lại cùng 1 thông tin). */
 function factSheet_() {

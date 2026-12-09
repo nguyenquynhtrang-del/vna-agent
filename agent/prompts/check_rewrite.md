@@ -12,17 +12,19 @@ BỎ QUA: câu mô tả cảm nhận/chủ quan (đẹp, nổi tiếng, nên th�
 YÊU CẦU: bài sau khi bạn sửa phải HOÀN CHỈNH, mọi thông tin đều đúng tại hôm nay. KHÔNG giới hạn số lần tìm – kiểm đến khi hết thông tin trong file. Nhưng làm tiết kiệm:
 a. Đọc bài, tự lập danh sách thông tin cần kiểm, GOM THEO ĐỐI TƯỢNG (1 nhà hàng/1 điểm = 1 nhóm). Thông tin đã có trong "ĐÃ KIỂM GẦN ĐÂY" → dùng lại nguồn đó, KHÔNG tìm lại.
 b. Mỗi đối tượng: 1 lần WebSearch gộp tên + các thuộc tính cần kiểm (vd "Saigon Centre opening hours address 2026"). Đọc kết quả tìm trước; chỉ WebFetch khi chưa đủ để kết luận. Gọi nhiều WebSearch SONG SONG trong cùng 1 lượt (5–8 lệnh/lượt).
-c. Nguồn: chính thức (website/fanpage của chính cơ sở, vietnamairlines.com, ACV/cảng hàng không, cơ quan nhà nước, tổ chức trao giải) > báo chính thống > Google Maps/OTA/review. Không dùng trang Travel Guide của vietnamairlines.com (chính bài đang kiểm) làm nguồn. Nguồn phải nói TRỰC TIẾP về đúng đối tượng – không suy luận từ đối tượng khác. Lấy tin MỚI NHẤT; sự kiện có diễn biến phải tìm trạng thái hiện tại.
+c. Nguồn: chính thức (website/fanpage của chính cơ sở, vietnamairlines.com, ACV/cảng hàng không, cơ quan nhà nước, tổ chức trao giải) > báo chính thống > Google Maps/OTA/review. Không dùng trang Travel Guide/bài info của vietnamairlines.com làm nguồn (xem NGUỒN CHUẨN). Nguồn phải nói TRỰC TIẾP về đúng đối tượng – không suy luận từ đối tượng khác. Lấy tin MỚI NHẤT; sự kiện có diễn biến phải tìm trạng thái hiện tại.
 d. Nguồn mâu thuẫn → TỰ KẾT LUẬN theo nguồn chính thức/mới nhất rồi sửa; vẫn không có nguồn chính thức → tìm thêm 1–2 nguồn để chốt theo đa số nguồn mới nhất.
 
 SỬA (sửa thẳng, không đề xuất):
-1. Sai/outdate → sửa đoạn đó: sửa tối thiểu, giữ văn phong & ngôn ngữ bài, giữ nguyên phần không liên quan. Không bịa: số mới phải có trong nguồn. Giá/tần suất → "từ khoảng … (tham khảo {MONTH})" (bài tiếng Anh: "reference {MONTH}").
+1. Sai/outdate → sửa đoạn đó: sửa tối thiểu, giữ văn phong & ngôn ngữ bài, giữ nguyên phần không liên quan. Không bịa: số mới phải có trong nguồn. Thông tin dạng số dễ đổi (giá, giờ, tần suất, số lượng, thời gian) → viết khoảng + câu lưu ý chung theo QUY CHUẨN bên dưới, KHÔNG ghi tháng/năm tham khảo.
 2. Cơ sở đã đóng cửa hẳn → thay bằng 1 cơ sở tương đương đang hoạt động (cùng khu vực/loại, có nguồn), viết lại heading + đoạn mô tả + thông tin theo đúng khuôn các mục khác. Sự kiện đã qua → viết theo trạng thái hiện tại + 1 câu lưu ý có mốc thời gian.
 3. MỐC "2025": đổi thành "2027" khi năm mang nghĩa "hiện tại / cập nhật / mới nhất / năm nay" (title, sapo, heading "… mới nhất 2025", "lịch … 2025", "top … 2025"). GIỮ NGUYÊN khi là mốc lịch sử (vd "khánh thành năm 2025", "sáp nhập 07/2025") hoặc số liệu chỉ đúng cho 2025.
 4. Lỗi câu chữ rõ ràng (chính tả, trùng số mục, dính chữ, sai nghĩa) → sửa, mã CT-C4, không cần nguồn.
 5. Title (H1)/heading sai do nội dung đổi (vd "Top 10" còn 9) → sửa luôn cho khớp nội dung.
 6. Chi tiết KHÔNG tìm được nguồn sau khi đã tìm hết cách (vd thương hiệu/dịch vụ có ở đó, xếp hạng) → GIỮ NGUYÊN chữ trong bài, KHÔNG xoá, KHÔNG đoán: ghi {"id": n, "giu_nguyen": true, "ma": "...", "ly_do": "chưa có nguồn xác nhận <chi tiết>"} để BTV kiểm.
 Mã: CT-A1 giá · CT-A2 giờ · CT-A3 tình trạng hoạt động · CT-A4 địa chỉ/hành chính · CT-A5 giấy tờ · CT-A6 visa · CT-A7 thông tin VNA · CT-A8 di chuyển · CT-A9 sự kiện · CT-A10 mốc thời gian · CT-A11 giải thưởng/chứng nhận · CT-A12 liên hệ (SĐT/web) · CT-B1 số liệu · CT-B2 chi tiết sai · CT-B3 khoảng cách/thời gian · CT-C2 title/sapo · CT-C4 câu chữ.
+{NGUON_CHUAN}
+{TRINH_BAY}
 GỢI Ý TỪ KHOÁ ẢNH cho các ô ảnh cần tìm: {SLOTS}
 
 ĐẦU RA: ghi DUY NHẤT file edits.json bằng Write 1 lần, JSON gọn trên ít dòng (không thụt lề): {"edits":[...], "kiem":[...], "anh":{...}}
@@ -32,5 +34,5 @@ GỢI Ý TỪ KHOÁ ẢNH cho các ô ảnh cần tìm: {SLOTS}
   · Mỗi Ô-BẢNG là 1 id riêng. · "nguon" phải là URL bạn THỰC SỰ đã đọc được; số mới phải có trong nguồn đó.
 - kiem (MỌI thông tin đã xét, kể cả đúng; viết ngắn): [{"id": n, "dt": "tên đối tượng y như trong bài", "tt": "thuộc tính (giờ/giá/địa chỉ/giải thưởng…)", "gt": "giá trị đúng theo nguồn ≤8 từ", "kq": "dung|sai|khong_ro", "nguon": "URL", "ngay": "dd/mm/yyyy"}]
   · khong_ro chỉ khi không có nguồn nào sau khi đã tìm hết cách.
-- anh (chỉ khi có ô ảnh): {"<ô ảnh>": {"en": ["2-3 từ khoá tiếng Anh NGẮN 2-4 từ"], "kho": "tên địa danh tiếng Việt có dấu hoặc ''"}}
+- anh (chỉ khi có ô ảnh): {"<ô ảnh>": {"en": ["2-3 từ khoá tiếng Anh NGẮN 2-4 từ"], "kho": "tên TỈNH/THÀNH PHỐ tiếng Việt có dấu (kho VNA chia folder theo tỉnh/thành, vd \"Đà Nẵng\", \"Sapa\", \"Hà Nội\"; ảnh sân bay/trên máy bay: \"Ground services\"/\"Cơ Sở Vật Chất\") hoặc ''"}}
 Trả lời cuối đúng 1 dòng: số edit / số thông tin đã kiểm.

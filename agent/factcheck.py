@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from core import HOME, get, ask, fill, log
 import qa
 
-BAD = re.compile(r"vietnamairlines\.com|pinterest\.|quora\.|reddit\.|tiktok\.|youtube\.|facebook\.com/groups", re.I)
+BAD = re.compile(r"vietnamairlines\.com/(.*travel-guide|[a-z]{2}-[a-z]{2}/)|pinterest\.|quora\.|reddit\.|tiktok\.|youtube\.|facebook\.com/groups", re.I)
 GOOD = re.compile(r"\.gov\.vn|\.gov/|acv\.vn|vnexpress|tuoitre|thanhnien|vietnamplus|nhandan|baochinhphu|vov\.vn|unesco|michelin|wikipedia", re.I)
 RISK = re.compile(r"giờ|giá|vé|phí|địa chỉ|tình trạng|hoạt động|đóng|mở|liên hệ|sđt|điện thoại|website|visa|giấy tờ|đường bay|chuyến|giải|chứng nhận|xếp hạng|sự kiện|lễ hội|hour|price|address|open|award", re.I)
 KQ = {"d": "dung", "s": "sai", "x": "khong_ro"}

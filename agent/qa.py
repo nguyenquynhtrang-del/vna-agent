@@ -26,19 +26,27 @@ def src_of(u):
         try: t = page_text(u); CACHE[u] = norm(t); RAW[u] = fold(t)
         except Exception: CACHE[u] = None
     return CACHE[u]
+VNA_INFO = re.compile(r"vietnamairlines\.com/(.*travel-guide|[a-z]{2}-[a-z]{2}/)", re.I)
 def fact_ok(f):
     """Thông tin đã kiểm có được lưu vào kho dùng chung không: có nguồn mở được + mọi số trong giá trị có trong nguồn."""
     if f.get("kq") not in ("dung", "sai") or not f.get("nguon") or not f.get("gt"): return False
+    if VNA_INFO.search(f["nguon"]): return False   # bài info VNA không phải nguồn
     s = src_of(f["nguon"])
     return bool(s) and name_in(f.get("dt"), f["nguon"]) and all(norm(m) in s for m in NUM.findall(f["gt"]) if len(norm(m)) >= 3)
+def old_of(olds, e): return olds.get(e.get("id"), "")
 def check_edits(edits, olds, names=None):
     """olds: {id: chữ hiện tại của đoạn}; names: {id: tên đối tượng} để kiểm nguồn nói đúng đối tượng."""
     names = names or {}
     out = []; blocked = 0; moved = 0
     for e in edits:
-        if e.get("giu_nguyen") or e.get("ma") == "CT-C4": out.append(e); continue
+        if e.get("ma") == "CT-C4" and not e.get("giu_nguyen"):
+            # sửa trình bày/chính tả không cần nguồn, nhưng KHÔNG được đổi con số (2.500 ↔ 2,500 thì được)
+            nums = lambda t: sorted(re.sub(r"[.,]", "", x) for x in re.findall(r"\d[\d.,]*", t or ""))
+            if nums(e.get("text") or e.get("moi") or "") == nums(olds.get(e.get("id"), "")) or e.get("them_sau"): out.append(e); continue
+            e["ma"] = "CT-B1"
+        if e.get("giu_nguyen"): out.append(e); continue
         if e.get("ma") in ("CT-A10", "CT-C2") and not e.get("nguon"): out.append(e); continue   # chỉ đổi mốc năm
-        if e.get("nguon") and re.search(r"vietnamairlines\.com/.*travel-guide", e["nguon"]): e["nguon"] = ""   # chính bài đang kiểm → không phải nguồn
+        if e.get("nguon") and VNA_INFO.search(e["nguon"]): e["nguon"] = ""   # chính bài đang kiểm → không phải nguồn
         if not e.get("nguon"):
             e.update(giu_nguyen=True, ly_do=e["ly_do"] + " (chưa có nguồn)"); moved += 1; out.append(e); continue
         u = e["nguon"]
@@ -46,6 +54,10 @@ def check_edits(edits, olds, names=None):
         if src is None:
             e["_kiem_nguon"] = True; blocked += 1; out.append(e); continue
         dt = names.get(e.get("id"))
+        W = lambda t: set(re.findall(r"\w+", fold(t or "")))
+        if e.get("ma") == "CT-A4" and re.search(r"district|huyen|quan|county", fold(e.get("cu") or old_of(olds, e))) \
+                and W(e.get("moi") if "cu" in e else e.get("text")) <= W(e.get("cu") if "cu" in e else olds.get(e.get("id"))):
+            out.append(e); continue   # chỉ xoá cấp quận/huyện đã bãi bỏ (07/2025), không thêm tên mới → nguồn chung về sáp nhập là đủ
         if dt and e.get("ma") not in ("CT-A10", "CT-C2", "CT-A3") and not name_in(dt, u):
             e.update(giu_nguyen=True, ly_do=e["ly_do"] + f" (nguồn không nói về {dt} → chưa sửa)"); moved += 1; out.append(e); continue
         old = olds.get(e.get("id"), "")
