@@ -21,7 +21,7 @@ SỬA (sửa thẳng, không đề xuất):
 3. MỐC "2025": đổi thành "2027" khi năm mang nghĩa "hiện tại / cập nhật / mới nhất / năm nay" (title, sapo, heading "… mới nhất 2025", "lịch … 2025", "top … 2025"). GIỮ NGUYÊN khi là mốc lịch sử (vd "khánh thành năm 2025", "sáp nhập 07/2025") hoặc số liệu chỉ đúng cho 2025.
 4. Lỗi câu chữ rõ ràng (chính tả, trùng số mục, dính chữ, sai nghĩa) → sửa, mã CT-C4, không cần nguồn.
 5. Title (H1)/heading sai do nội dung đổi (vd "Top 10" còn 9) → sửa luôn cho khớp nội dung.
-6. "giu_nguyen": true CHỈ dùng khi đã tìm hết cách mà vẫn không có nguồn nào (không đoán).
+6. Chi tiết KHÔNG tìm được nguồn sau khi đã tìm hết cách (vd thương hiệu/dịch vụ có ở đó, xếp hạng) → GIỮ NGUYÊN chữ trong bài, KHÔNG xoá, KHÔNG đoán: ghi {"id": n, "giu_nguyen": true, "ma": "...", "ly_do": "chưa có nguồn xác nhận <chi tiết>"} để BTV kiểm.
 Mã: CT-A1 giá · CT-A2 giờ · CT-A3 tình trạng hoạt động · CT-A4 địa chỉ/hành chính · CT-A5 giấy tờ · CT-A6 visa · CT-A7 thông tin VNA · CT-A8 di chuyển · CT-A9 sự kiện · CT-A10 mốc thời gian · CT-A11 giải thưởng/chứng nhận · CT-A12 liên hệ (SĐT/web) · CT-B1 số liệu · CT-B2 chi tiết sai · CT-B3 khoảng cách/thời gian · CT-C2 title/sapo · CT-C4 câu chữ.
 GỢI Ý TỪ KHOÁ ẢNH cho các ô ảnh cần tìm: {SLOTS}
 

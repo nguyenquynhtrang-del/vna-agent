@@ -199,6 +199,11 @@ def run(c, tab, row, R, who, C):
         for k, v in slots.items():
             q = aq.get(k, {}); en = q.get("en") or [v.get("q") or meta["kw"]]; en = en if isinstance(en, list) else [en]; topic = en[0]
             hit = next((x for x in lib if qa.fold(x["chu_de"]) == qa.fold(topic) and x["src"] not in used), None)
+            # kho ảnh VNA luôn ưu tiên: ảnh trong kho đã chọn không phải của VNA mà folder ảnh VNA có ảnh chủ đề này → chọn lại từ folder VNA
+            if hit and not hit["kho_id"] and (q.get("kho") or topic):
+                try:
+                    if imgfind.kho(c, q.get("kho") or topic): hit = None
+                except Exception: pass
             if hit:
                 try:
                     p = f"{D}/new_{k.replace(':', '_')}.jpg"; imgfind.download(c, {"kho_id": hit["kho_id"], "dl": hit["src"], "full": hit["src"]} if hit["kho_id"] else {"dl": hit["src"], "full": hit["src"]}, p)
@@ -208,7 +213,7 @@ def run(c, tab, row, R, who, C):
                     nimg += 1; continue
                 except Exception as e: log("dùng kho ảnh lỗi", e)
             n = int(k.split(":")[1])
-            cands, sp = imgfind.find(c, k.replace(":", "_"), en, q.get("kho", ""), False, D)
+            cands, sp = imgfind.find(c, k.replace(":", "_"), en, q.get("kho") or v.get("q") or topic, False, D)   # luôn tra folder ảnh VNA trước
             cands = [x for x in cands if x.get("full") not in used]
             old = f"{D}/old/{n}.jpg" if k.startswith("img:") and os.path.exists(f"{D}/old/{n}.jpg") else None
             task[k] = {"why": v["why"], "old": old, "context": ctx(k), "sheet": sp, "topic": topic,
