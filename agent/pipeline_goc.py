@@ -204,7 +204,7 @@ def run(c, tab, row, R, who, C):
                     p = f"{D}/new_{k.replace(':', '_')}.jpg"; imgfind.download(c, {"kho_id": hit["kho_id"], "dl": hit["src"], "full": hit["src"]} if hit["kho_id"] else {"dl": hit["src"], "full": hit["src"]}, p)
                     used.add(hit["src"])
                     cap = hit["caption"] if hit["lang"] == meta["lang"] else None
-                    place(k, {"path": p, "caption": cap, "comment": f"Đã thay ảnh | {v['why']} · dùng lại kho ảnh (đã chọn cho bài {hit['bai']}) | Nguồn ảnh: {hit['license']}, {hit['author']} – {hit['page'] or hit['src']}"})
+                    place(k, {"path": p, "caption": cap, "comment": ("Đã thêm ảnh" if k.startswith("add:") else "Đã thay ảnh") + f" | {v['why']} · dùng lại kho ảnh (đã chọn cho bài {hit['bai']}) | Nguồn ảnh: {hit['license']}, {hit['author']} – {hit['page'] or hit['src']}"})
                     nimg += 1; continue
                 except Exception as e: log("dùng kho ảnh lỗi", e)
             n = int(k.split(":")[1])
@@ -224,7 +224,7 @@ def run(c, tab, row, R, who, C):
             x = ch.get(k, {}); pick = x.get("chon"); n = int(k.split(":")[1])
             if pick and 1 <= int(pick) <= len(v["_c"]):
                 cd = v["_c"][int(pick) - 1]; p = f"{D}/new_{k.replace(':', '_')}.jpg"; imgfind.download(c, cd, p)
-                place(k, {"path": p, "caption": x.get("caption"), "comment": f"Đã thay ảnh | {v['why']} · {x.get('ly_do', '')} | Nguồn ảnh: {srcline(cd)}"}); nimg += 1
+                place(k, {"path": p, "caption": x.get("caption"), "comment": ("Đã thêm ảnh" if k.startswith("add:") else "Đã thay ảnh") + f" | {v['why']} · {x.get('ly_do', '')} | Nguồn ảnh: {srcline(cd)}"}); nimg += 1
                 saved.append([v["topic"], meta["lang"], x.get("caption") or "", cd.get("dl") or cd.get("full", ""), cd.get("page", ""), cd.get("license", ""), cd.get("author", ""), cd.get("kho_id", ""), meta["kw"], who])
             else:
                 bq = x.get("ban_quyen"); ga = x.get("gen_ai"); msg = f"Cần BTV xử lý ảnh · {v['why']}: không có ảnh tự do đúng nội dung."
