@@ -26,13 +26,10 @@
   "Không cần update"
  ],
  "limits": {
-  "web_search": 10,
-  "web_fetch": 4,
-  "max_turns_check": 30,
+  "max_turns_check": 150,
   "max_turns_img": 12,
   "max_turns_dich": 12,
-  "web_search_max": 25,
-  "web_fetch_max": 10
+  "muc_moi_cum": 6
  },
  "dich_model": "sonnet",
  "max_per_tick": 3,

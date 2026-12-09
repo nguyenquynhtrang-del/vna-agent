@@ -67,32 +67,46 @@ def run(c, tab, row, R, who, C):
                 if x["ma"] == "IMG-C1": slots[f"add:{x['id']}"] = {"why": "Mục H2 chưa có ảnh", "banner": False}
     num = docxedit.number(doc)
     hdr = f"URL: {meta['url']} | Ngôn ngữ: {meta['lang']} | Từ khoá: {meta['kw']} | Nguồn file: {nguon}"
-    body = docxedit.agent_text(num, hdr)
+    full = docxedit.agent_text(num, hdr)
     # kho "đã kiểm gần đây" dùng chung cho mọi BTV (0 token): chỉ đưa các đối tượng có tên xuất hiện trong bài
     days = c.get("kiem_cache_days", 30); reuse = []
     try:
-        low = body.lower()
-        reuse = [f for f in gw(c, "facts", days=days).get("rows", []) if len(f.get("dt", "")) >= 3 and f["dt"].lower() in low][:80]
+        low = full.lower()
+        reuse = [f for f in gw(c, "facts", days=days).get("rows", []) if len(f.get("dt", "")) >= 3 and f["dt"].lower() in low][:150]
     except Exception as e: log("kho nguồn lỗi", e)
-    if reuse:
-        body += "\n\nĐÃ KIỂM GẦN ĐÂY (dùng lại, không tìm lại):\n" + "\n".join(f"- {f['dt']} | {f['tt']}: {f['gt']} | {f['nguon']} ({f.get('ngay','')})" for f in reuse)
-    open(D + "/text.txt", "w", encoding="utf-8").write(body)
     ctx = lambda k: (text(B[int(k.split(':')[1]) - 1]["runs"]) if B and "runs" in B[int(k.split(':')[1]) - 1] else meta["kw"])[:120]
     slot_txt = "; ".join(f"{k} ({v['why']}; nội dung: {ctx(k)})" for k, v in slots.items()) or "(không có)"
-    # ---- 2. Agent kiểm chứng + sửa chữ
-    lim = c["limits"]
-    # hạn mức tìm kiếm co giãn theo số mục (H2/H3 ≈ số đối tượng cần kiểm), có trần để giữ token
-    nh = sum(1 for v in num.values() if v[1] in ("H2", "H3"))
-    ws = min(lim.get("web_search_max", 25), max(lim["web_search"], nh + 4))
-    wf = min(lim.get("web_fetch_max", 10), max(lim["web_fetch"], nh // 2))
-    turns = max(lim["max_turns_check"], ws + 15)
-    r = {"in": 0, "out": 0, "sec": 0} if resume else claude(c, fill("check_rewrite.md", TODAY=today, MONTH=month, WS=ws, WF=wf, CACHE_DAYS=days, SLOTS=slot_txt), D,
-                                                         tools="Read,Write,WebSearch,WebFetch", max_turns=turns)
-    for k in ("in", "out", "sec"): usage[k] += r[k]
-    log(f"  [{slug}] kiểm chứng+sửa ({nguon}, {len(num)} đoạn): vào {r['in']} / ra {r['out']} token, {r['sec']}s")
-    j = json.load(open(D + "/edits.json", encoding="utf-8")); edits = j.get("edits", []) if isinstance(j, dict) else j; aq = j.get("anh", {}) if isinstance(j, dict) else {}
+    # ---- 2. Agent kiểm chứng + sửa chữ: KHÔNG giới hạn số lần tìm. Bài dài chia thành các cụm mục H2 (mỗi cụm 1 lượt Agent)
+    #      để ngữ cảnh mỗi lượt nhỏ → tổng token thấp hơn 1 lượt dài; đầu bài (title/sapo) đi kèm cụm đầu.
+    lim = c["limits"]; ids = list(num); per = lim.get("muc_moi_cum", 6)
+    cuts = [0]; nh = 0
+    for k, i in enumerate(ids):
+        if num[i][1] == "H2":
+            nh += 1
+            if nh > 1 and (nh - 1) % per == 0: cuts.append(k)
+    cuts.append(len(ids)); chunks = [ids[cuts[x]:cuts[x + 1]] for x in range(len(cuts) - 1) if cuts[x] < cuts[x + 1]]
+    if len(chunks) > 1 and len(chunks[-1]) < 25: chunks[-2] += chunks.pop()   # phần cuối ngắn (FAQ/kết luận) gộp vào phần trước, đỡ 1 lượt Agent
+    edits, kiem, aq = [], [], {}
+    for ci, part in enumerate(chunks):
+        sub = {i: num[i] for i in part}; body = docxedit.agent_text(sub, hdr + (f" | Phần {ci + 1}/{len(chunks)} của bài (chỉ kiểm & sửa các đoạn dưới đây)" if len(chunks) > 1 else ""))
+        lowp = body.lower(); ru = [f for f in reuse if f["dt"].lower() in lowp]
+        if ru: body += "\n\nĐÃ KIỂM GẦN ĐÂY (dùng lại, không tìm lại):\n" + "\n".join(f"- {f['dt']} | {f['tt']}: {f['gt']} | {f['nguon']} ({f.get('ngay','')})" for f in ru)
+        open(D + "/text.txt", "w", encoding="utf-8").write(body)
+        fn = D + f"/edits_{ci + 1}.json"
+        if not (resume and os.path.exists(fn)):
+            if os.path.exists(D + "/edits.json"): os.remove(D + "/edits.json")
+            r = claude(c, fill("check_rewrite.md", TODAY=today, MONTH=month, CACHE_DAYS=days, SLOTS=slot_txt if ci == 0 else "(không có)"), D,
+                       tools="Read,Write,WebSearch,WebFetch", max_turns=lim.get("max_turns_check", 150))
+            for k in ("in", "out", "sec"): usage[k] += r[k]
+            log(f"  [{slug}] kiểm chứng+sửa phần {ci + 1}/{len(chunks)} ({nguon}, {len(part)} đoạn): vào {r['in']} / ra {r['out']} token, {r['sec']}s")
+            if not os.path.exists(D + "/edits.json"): raise RuntimeError(f"Agent không ghi kết quả phần {ci + 1}: " + str(r.get("result", ""))[:200])
+            os.replace(D + "/edits.json", fn)
+        j = json.load(open(fn, encoding="utf-8"))
+        if isinstance(j, list): j = {"edits": j}
+        edits += [e for e in j.get("edits", []) if isinstance(e, dict) and e.get("id") in sub]
+        kiem += [f for f in j.get("kiem", []) if isinstance(f, dict)]; aq.update(j.get("anh", {}) or {})
+    usage["phan"] = len(chunks)
     # ---- 3. cổng chất lượng + sửa thẳng vào bài (0 token)
-    kiem = [f for f in (j.get("kiem", []) if isinstance(j, dict) else []) if isinstance(f, dict)]
     edits, qnote = qa.check_edits(edits, {i: v[2] for i, v in num.items()}, {f.get("id"): f.get("dt") for f in kiem if f.get("dt")})
     # thông tin chưa xác minh/chưa kiểm mà Agent không ghi edit → gộp 1 comment/đoạn cho BTV
     have = {e.get("id") for e in edits}; pend = {}
@@ -103,13 +117,9 @@ def run(c, tab, row, R, who, C):
         src = next((f["nguon"] for f in fs if f.get("nguon")), "")
         lead = "Chưa xác minh được, nguồn mâu thuẫn/không có" if all(f["kq"] == "khong_ro" for f in fs) else "Chưa kiểm (Agent hết lượt tìm)"
         edits.append({"id": n, "giu_nguyen": True, "_raw": f"{lead}: {a}" + (f" | Nguồn đã xem: {src}" if src else "")})
-    st = docxedit.apply(doc, num, edits, c.get("comment_nguon_khi_sua", False))
+    st = docxedit.apply(doc, num, edits)
     cnt = {k: sum(1 for f in kiem if f.get("kq") == k) for k in ("dung", "sai", "khong_ro", "chua_kiem")}
     st["kiem_tt"] = len(kiem); st["reuse"] = len(reuse)
-    if kiem and num:
-        h1 = next((v[0] for v in num.values() if v[1] == "H1"), next(iter(num.values()))[0])
-        docxedit.comment(doc, h1, [], f"Agent đã kiểm {len(kiem)} thông tin: {cnt['dung']} đúng · {cnt['sai']} sai (đã sửa/tô vàng) · "
-                         f"{cnt['khong_ro']} chưa xác minh · {cnt['chua_kiem']} chưa kiểm" + (f" · dùng lại {len(reuse)} thông tin BTV khác đã kiểm" if reuse else "") + ". Chi tiết ở các comment trong bài.")
     json.dump(kiem, open(D + "/kiem.json", "w"), ensure_ascii=False, indent=0)
     # lưu thông tin đã kiểm (có nguồn mở được, số khớp nguồn) vào kho dùng chung
     try:

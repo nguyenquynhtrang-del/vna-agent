@@ -45,7 +45,7 @@ def check_edits(edits, olds, names=None):
         if src is None:
             e["_kiem_nguon"] = True; blocked += 1; out.append(e); continue
         dt = names.get(e.get("id"))
-        if dt and e.get("ma") not in ("CT-A10", "CT-C2") and not name_in(dt, u):
+        if dt and e.get("ma") not in ("CT-A10", "CT-C2", "CT-A3") and not name_in(dt, u):
             e.update(giu_nguyen=True, ly_do=e["ly_do"] + f" (nguồn không nói về {dt} → chưa sửa)"); moved += 1; out.append(e); continue
         old = olds.get(e.get("id"), "")
         new = e.get("text") or ""

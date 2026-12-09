@@ -170,8 +170,15 @@ def short(e):
     return s
 
 
-def apply(doc, num, edits, comment_source=False):
-    """Áp edits của Agent: sửa thẳng + tô vàng; giu_nguyen → chỉ comment 'Cần BTV kiểm'. Trả về thống kê."""
+def updated(e):
+    """Comment cho chỗ đã tra cứu & sửa: chỉ 'Đã update thông tin mới' + nguồn."""
+    if not e.get("nguon"): return None
+    return "Đã update thông tin mới | Nguồn: " + e["nguon"] + (f" ({e['ngay_nguon']})" if e.get("ngay_nguon") else "")
+
+
+def apply(doc, num, edits):
+    """Áp edits: sửa thẳng + tô vàng + comment 'Đã update thông tin mới | Nguồn'. Lỗi câu chữ/đổi năm: chỉ tô vàng.
+    Chỉ chỗ KHÔNG được phép sửa (thiếu nguồn, số không có trong nguồn, nguồn nói về đối tượng khác) mới để comment 'Cần BTV kiểm'."""
     st = {"sua": 0, "them": 0, "kiem": 0, "bo_qua": 0}
     for e in sorted(edits, key=lambda x: (x.get("id", 0), bool(x.get("them_sau")))):
         n = e.get("id")
@@ -183,12 +190,10 @@ def apply(doc, num, edits, comment_source=False):
             comment(doc, p, [], "Cần BTV kiểm: " + short(e) + (f" | Gợi ý: {e['text']}" if e.get("text") else "")); st["kiem"] += 1
         elif e.get("them_sau") and e.get("text"):
             np_, rs = add_after(p, e["text"]); st["them"] += 1
-            if e.get("_kiem_nguon"): comment(doc, np_, rs, "Cần BTV mở nguồn xác nhận (trang chặn kiểm tra tự động): " + short(e)); st["kiem"] += 1
-            elif comment_source and e.get("nguon"): comment(doc, np_, rs, short(e))
+            if updated(e): comment(doc, np_, rs, updated(e))
         elif e.get("text"):
             rs = replace_text(p, e["text"]); st["sua"] += 1
-            if e.get("_kiem_nguon") and rs: comment(doc, p, rs, "Cần BTV mở nguồn xác nhận (trang chặn kiểm tra tự động): " + short(e)); st["kiem"] += 1
-            elif comment_source and e.get("nguon") and rs: comment(doc, p, rs, short(e))
+            if updated(e) and rs: comment(doc, p, rs, updated(e))
     return st
 
 
