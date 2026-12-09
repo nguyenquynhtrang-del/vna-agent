@@ -1,12 +1,22 @@
 """Dựng .docx TRƠN từ bài web (chưa sửa gì) + các thao tác ảnh trực tiếp (thay/thêm ảnh, kèm comment ngắn). 0 token.
 Sửa chữ do docxedit làm sau, trên chính file này."""
+import re
 from docx import Document
+from rich import text
 from docx.shared import Pt, Cm
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.text.paragraph import Paragraph
 from docx.oxml.ns import qn
 from docxbuild import setup, plain_par, r_el, picture_run
 import docxedit
+
+
+def level(t, s):
+    """Web VNA đánh mọi tiêu đề con là h2 → suy cấp theo số thứ tự: "1." H2 · "1.1." H3 · "1.1.1." H4."""
+    if t == "h1": return "1"
+    m = re.match(r"\s*(\d+(?:\.\d+)*)\.?\s", s or "")
+    if m: return str(min(4, 1 + m.group(1).count(".") + 1))
+    return t[1]
 
 
 def build_plain(d, old_img):
@@ -20,7 +30,7 @@ def build_plain(d, old_img):
     while i < len(B):
         n = i + 1; x = B[i]; t = x["t"]
         if t in ("h1", "h2", "h3", "h4"):
-            p = doc.add_paragraph(style="Heading " + t[1]); plain_par(p, x["runs"]); refs[n] = {"end": p._p}
+            p = doc.add_paragraph(style="Heading " + level(t, text(x["runs"]))); plain_par(p, x["runs"]); refs[n] = {"end": p._p}
         elif t == "img":
             p = doc.add_paragraph(); center(p); path = old_img(n)
             if path: picture_run(p, path)

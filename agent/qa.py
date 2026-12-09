@@ -38,6 +38,7 @@ def check_edits(edits, olds, names=None):
     for e in edits:
         if e.get("giu_nguyen") or e.get("ma") == "CT-C4": out.append(e); continue
         if e.get("ma") in ("CT-A10", "CT-C2") and not e.get("nguon"): out.append(e); continue   # chỉ đổi mốc năm
+        if e.get("nguon") and re.search(r"vietnamairlines\.com/.*travel-guide", e["nguon"]): e["nguon"] = ""   # chính bài đang kiểm → không phải nguồn
         if not e.get("nguon"):
             e.update(giu_nguyen=True, ly_do=e["ly_do"] + " (chưa có nguồn)"); moved += 1; out.append(e); continue
         u = e["nguon"]

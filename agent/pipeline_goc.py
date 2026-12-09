@@ -21,6 +21,34 @@ def docs_images(html):
     return out
 
 
+def to_full(edits, texts, D):
+    """Agent chỉ ghi cặp 'cu' → 'moi' (tiết kiệm token ra); code ghép thành đoạn hoàn chỉnh cho docxedit. Không khớp 'cu' → bỏ, ghi log."""
+    out, cur, miss = [], {}, []
+    for e in edits:
+        i = e.get("id")
+        if "text" in e or e.get("giu_nguyen"): out.append(e); continue
+        if e.get("them_sau"): out.append(dict(e, text=e.get("moi", ""))); continue
+        base = cur.get(i, texts.get(i, "")); cu = e.get("cu") or ""
+        if cu == "*": new = e.get("moi", "")
+        elif cu and cu in base: new = base.replace(cu, e.get("moi", ""), 1)
+        else:   # khớp bỏ qua khoảng trắng (vd "6: 00" ↔ "6:00")
+            m = re.search(r"\s*".join(re.escape(ch) for ch in cu if not ch.isspace()), base) if cu.strip() else None
+            if not m: miss.append(e); continue
+            new = base[:m.start()] + e.get("moi", "") + base[m.end():]
+        cur[i] = new
+        prev = next((x for x in out if x.get("id") == i and not x.get("them_sau") and not x.get("giu_nguyen")), None)
+        if prev:
+            prev["text"] = new
+            if not prev.get("nguon") and e.get("nguon"): prev["nguon"], prev["ngay_nguon"] = e["nguon"], e.get("ngay_nguon", "")
+            continue
+        out.append(dict(e, text=new))
+    if miss:
+        log(f"    {len(miss)} chỗ sửa không khớp chữ trong đoạn → chuyển thành comment cho BTV")
+        for e in miss: out.append(dict(e, giu_nguyen=True, text=e.get("moi", ""), ly_do=(e.get("ly_do") or "") + f" (thay '{e.get('cu','')}')"))
+        json.dump(miss, open(D + "/miss.json", "w"), ensure_ascii=False)
+    return out
+
+
 def run(c, tab, row, R, who, C):
     g = lambda k: R[C[k] - 1].strip() if k in C else ""
     meta = {k: g(k) for k in c["cols"]["goc"]}; meta.update(tab=tab, row=row)
@@ -74,6 +102,7 @@ def run(c, tab, row, R, who, C):
         low = full.lower()
         reuse = [f for f in gw(c, "facts", days=days).get("rows", []) if len(f.get("dt", "")) >= 3 and f["dt"].lower() in low][:150]
     except Exception as e: log("kho nguồn lỗi", e)
+    if c.get("_no_reuse"): reuse = []   # chỉ dùng khi đo token
     ctx = lambda k: (text(B[int(k.split(':')[1]) - 1]["runs"]) if B and "runs" in B[int(k.split(':')[1]) - 1] else meta["kw"])[:120]
     slot_txt = "; ".join(f"{k} ({v['why']}; nội dung: {ctx(k)})" for k, v in slots.items()) or "(không có)"
     # ---- 2. Agent kiểm chứng + sửa chữ: KHÔNG giới hạn số lần tìm. Bài dài chia thành các cụm mục H2 (mỗi cụm 1 lượt Agent)
@@ -81,7 +110,7 @@ def run(c, tab, row, R, who, C):
     lim = c["limits"]; ids = list(num); per = lim.get("muc_moi_cum", 6)
     cuts = [0]; nh = 0
     for k, i in enumerate(ids):
-        if num[i][1] == "H2":
+        if num[i][1] in ("H2", "H3"):   # 1 mục = 1 heading H2/H3
             nh += 1
             if nh > 1 and (nh - 1) % per == 0: cuts.append(k)
     cuts.append(len(ids)); chunks = [ids[cuts[x]:cuts[x + 1]] for x in range(len(cuts) - 1) if cuts[x] < cuts[x + 1]]
@@ -106,6 +135,9 @@ def run(c, tab, row, R, who, C):
         edits += [e for e in j.get("edits", []) if isinstance(e, dict) and e.get("id") in sub]
         kiem += [f for f in j.get("kiem", []) if isinstance(f, dict)]; aq.update(j.get("anh", {}) or {})
     usage["phan"] = len(chunks)
+    edits = to_full(edits, {i: v[2] for i, v in num.items()}, D)
+    for f in kiem:   # "gt" bỏ trống khi đúng như bài → lấy giá trị bài (để lưu kho nguồn)
+        if f.get("kq") == "dung" and not f.get("gt"): f["gt"] = f.get("v") or ""
     # ---- 3. cổng chất lượng + sửa thẳng vào bài (0 token)
     edits, qnote = qa.check_edits(edits, {i: v[2] for i, v in num.items()}, {f.get("id"): f.get("dt") for f in kiem if f.get("dt")})
     # thông tin chưa xác minh/chưa kiểm mà Agent không ghi edit → gộp 1 comment/đoạn cho BTV

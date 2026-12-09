@@ -42,15 +42,15 @@ def gw(c, action, **kw):
         except Exception as e:
             if k == 2: return {"ok": False, "err": str(e)}
             time.sleep(5)
-def claude(c, prompt, workdir, tools="Read,Write", model="sonnet", max_turns=30):
+def claude(c, prompt, workdir, tools="Read,Write", model="sonnet", max_turns=30, system=None):
     """Chạy 1 bước Agent bằng tài khoản Claude Code của chính máy này. System prompt tối giản, tắt MCP -> overhead ~5k token."""
     exe = c.get("claude_path") or shutil.which("claude") or "claude"
     t = time.time()
-    p = subprocess.run([exe, "-p", prompt, "--model", model, "--output-format", "json", "--no-session-persistence",
-                        "--strict-mcp-config", "--tools", tools, "--allowedTools", tools.replace(",", " "),
+    p = subprocess.run([exe, "-p", "--model", model, "--output-format", "json", "--no-session-persistence",
+                        "--strict-mcp-config", "--tools", tools] + (["--allowedTools", tools.replace(",", " ")] if tools else []) + [
                         "--permission-mode", "acceptEdits", "--max-turns", str(max_turns),
-                        "--system-prompt", "Bạn là Agent nội dung dự án VNA Travel Guide. Làm đúng việc được giao, tiết kiệm token, không hỏi lại."],
-                       capture_output=True, text=True, cwd=workdir, encoding="utf-8")
+                        "--system-prompt", system or "Bạn là Agent nội dung dự án VNA Travel Guide. Làm đúng việc được giao, tiết kiệm token, không hỏi lại."],
+                       input=prompt, capture_output=True, text=True, cwd=workdir, encoding="utf-8")   # prompt qua stdin (Windows giới hạn độ dài dòng lệnh)
     try: j = json.loads(p.stdout)
     except Exception: raise RuntimeError("Claude không chạy được: " + (p.stderr or p.stdout)[-400:])
     u = j.get("usage", {})
@@ -70,3 +70,15 @@ def colmap(hdr, spec):
             if i is None: i = next((i for i, h in enumerate(H) if h.startswith(nm.lower())), None)
             if i is not None: out[k] = i + 1; break
     return out
+
+
+def ask(c, prompt, workdir, model="haiku", tools="", max_turns=1, system=None):
+    """Gọi Claude, lấy JSON trong câu trả lời cuối (không cần ghi file → ít lượt, ít token)."""
+    r = claude(c, prompt, workdir, tools=tools, model=model, max_turns=max_turns, system=system or "Chỉ trả về JSON hợp lệ, không giải thích.")
+    t = r.get("result") or ""; m = re.search(r"\{.*\}", t, re.S); r["json"] = None
+    if m:
+        try: r["json"] = json.loads(m.group(0))
+        except Exception:
+            try: r["json"] = json.loads(re.sub(r",\s*([}\]])", r"\1", m.group(0)))
+            except Exception: pass
+    return r
