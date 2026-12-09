@@ -28,10 +28,12 @@ Sau đó máy tự kiểm tra sheet mỗi 3 phút khi đang mở (không tốn t
 Trạng thái tự đổi: **Đang chạy** → **Xong** (cột Link docs mới / Link docs dịch có link) hoặc **Lỗi** (xem cột Agent ghi chú).
 
 ## 3. Duyệt Docs Agent tạo
+Đối chiếu theo tab **Checklist Tiếng Việt / Checklist Tiếng Anh / Checklist Ảnh** trong file làm việc.
 - Bài có **Docs cũ còn + ảnh Đúng** → Agent làm trên **bản sao Docs cũ**. Bài còn lại → Agent dựng lại từ bài trên web.
-- Chỗ Agent đã sửa/thêm: **tô vàng** ngay trong bài. BTV đọc lại, đúng thì gỡ tô vàng, sai thì sửa lại.
-- **Comment** chỉ có ở chỗ **BTV cần kiểm**: ngắn gọn "lỗi gì → vì sao | Nguồn: link". Gồm: số liệu chưa xác minh được, title cần chốt, ảnh cần xin quyền chủ sở hữu (có tin nhắn mẫu) hoặc cần gen ảnh AI. Xử lý xong thì Giải quyết.
-- Mốc "2025" mang nghĩa "mới nhất/năm nay" được đổi thành **2027**; mốc lịch sử giữ nguyên.
+- **Chữ tô vàng** = Agent đã tra cứu và sửa thẳng (kèm comment "Đã update thông tin mới | Nguồn: link"). Lỗi chính tả/trình bày, đổi mốc "2025" → 2027: chỉ tô vàng. BTV **giữ nguyên tô vàng và comment** (để đối chiếu, lưu vết).
+- BTV **chỉ xử lý comment "Cần BTV …"**: chi tiết chưa tìm được nguồn (Agent giữ nguyên chữ), ảnh cần xin quyền/mua, ảnh giữ nguyên đang ghi "Nguồn: Internet".
+- **Ảnh** (khi Next steps có "ảnh"): ảnh sai/vỡ/thiếu → Agent tự thay. Thứ tự: các folder ảnh VNA → kho CTV (link điền ở tab Checklist Ảnh) → ảnh đã chọn cho bài cùng nhóm (tab `Agent - Kho ảnh`, 0 token) → ảnh giấy phép tự do. Ảnh ngang ≥1000px, không có thì vuông. Caption ghi "(Nguồn: …)"/"(Source: …)" theo hướng dẫn Thay ảnh VNA, không ghi "Internet"; comment ảnh ghi URL file ảnh và "Lấy từ bài: …" nếu dùng lại.
+- **Phường/xã mới**: code tra bảng chính thức sapnhap.bando.com.vn (đợt 07/2025, 0 token) → Agent sửa thẳng. Còn comment khi phường gộp từ đợt 2024, phường cũ bị chia cho nhiều phường mới, hoặc địa chỉ chỉ ghi quận.
 - Duyệt xong → đổi Tình trạng thay ảnh / sửa text như quy trình cũ. Bản dịch tự bỏ tô vàng.
 
 ## 4. Gặp lỗi
@@ -42,4 +44,7 @@ Trạng thái tự đổi: **Đang chạy** → **Xong** (cột Link docs mới 
 ## 5. Cho người quản lý
 - `gateway/` – cổng Google (Apps Script) chạy dưới tài khoản người triển khai: nhận bài có khoá chống trùng, tải Docs vào thư mục chung, ghi sheet & tab "Agent - Nhật ký". Cổng **không chứa khoá Claude**.
 - `agent/` – trình trực + luồng sửa bài (`pipeline_goc.py`) + luồng dịch (`pipeline_dich.py`) + prompt (`prompts/`). Token chỉ tốn ở bước Agent kiểm chứng/sửa chữ, chọn ảnh, dịch. Agent kiểm **toàn bộ** thông tin kiểm chứng được trong bài; thông tin đã kiểm (có nguồn, số khớp nguồn) lưu vào tab `Agent - Nguồn đã kiểm` để mọi máy dùng lại 30 ngày.
-- Đổi model dịch: `agent/project.json` → `dich_model` (`sonnet`/`haiku`).
+- Nguồn chuẩn & quy chuẩn trình bày: `agent/prompts/nguon_chuan.md`, `trinh_bay_vi.md`, `trinh_bay_en.md`. Cổng chất lượng (code, 0 token): `agent/qa.py` – chặn sửa không nguồn, số không có trong nguồn, nguồn là bài info của VNA.
+- Phường/xã mới: `agent/dvhc.py` tải danh mục chính thức (cache 30 ngày, bản dự phòng `agent/data/dvhc.json`).
+- Ảnh: cổng tra mọi folder ở tab `Checklist Ảnh` (cột B link folder, cột C = VNA/CTV). Chọn ảnh bằng Haiku, 1 lượt đọc ảnh gộp.
+- Đổi model dịch: `agent/project.json` → `dich_model` (`sonnet`/`haiku`); model chọn ảnh: `model_img`.
