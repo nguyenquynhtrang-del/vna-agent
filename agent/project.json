@@ -30,7 +30,9 @@
   "web_fetch": 4,
   "max_turns_check": 30,
   "max_turns_img": 12,
-  "max_turns_dich": 12
+  "max_turns_dich": 12,
+  "web_search_max": 25,
+  "web_fetch_max": 10
  },
  "dich_model": "sonnet",
  "max_per_tick": 3,
@@ -98,5 +100,6 @@
     "Ngôn ngữ bản dịch"
    ]
   }
- }
+ },
+ "kiem_cache_days": 30
 }

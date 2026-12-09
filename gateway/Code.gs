@@ -6,6 +6,8 @@
 const P = PropertiesService.getScriptProperties();
 const TABS = {TA: 'Tiếng Anh', TV: 'Tiếng Việt', JA: 'Tiếng Nhật', TW: 'Tiếng Đài', KO: 'Tiếng Hàn', X: 'Dịch chéo Anh - Việt'};
 const LOG_TAB = 'Agent - Nhật ký';
+const FACT_TAB = 'Agent - Nguồn đã kiểm';
+const FACT_HDR = ['Ngày kiểm', 'Đối tượng', 'Thông tin', 'Giá trị đúng', 'Nguồn', 'Ngày nguồn', 'Bài', 'Người chạy'];
 const AGENT_HDR = ['Agent', 'Agent ghi chú', 'Token', 'Người chạy'];
 const START_STATES = ['Chạy', 'Chạy lại', ''];
 
@@ -16,7 +18,7 @@ function doPost(e) {
   try { b = JSON.parse(e.postData.contents); } catch (err) { return out_({ok: false, err: 'bad json'}); }
   if (!b || b.key !== P.getProperty('KEY')) return out_({ok: false, err: 'unauthorized'});
   try {
-    const fn = {readAll: readAll_, read: read_, claim: claim_, finish: finish_, upload: upload_, kho: kho_, cols: cols_, ping: () => ({ok: true})}[b.action];
+    const fn = {readAll: readAll_, read: read_, claim: claim_, finish: finish_, upload: upload_, kho: kho_, facts: facts_, factsAdd: factsAdd_, cols: cols_, ping: () => ({ok: true})}[b.action];
     if (!fn) return out_({ok: false, err: 'unknown action'});
     return out_(fn(b));
   } catch (err) { return out_({ok: false, err: String(err)}); }
@@ -95,6 +97,32 @@ function kho_(b) {
     });
   });
   return {ok: true, folders: folders.map(f => f.name), items: items};
+}
+/** Kho thông tin đã kiểm chứng (dùng chung mọi BTV, tránh tìm lại cùng 1 thông tin). */
+function factSheet_() {
+  const ss = SpreadsheetApp.openById(sheetId_()); let s = ss.getSheetByName(FACT_TAB);
+  if (!s) { s = ss.insertSheet(FACT_TAB); s.appendRow(FACT_HDR); s.setFrozenRows(1); }
+  return s;
+}
+function facts_(b) {
+  const s = factSheet_(), n = s.getLastRow(); if (n < 2) return {ok: true, rows: []};
+  const lim = Date.now() - (b.days || 30) * 864e5, seen = {}, rows = [];
+  const v = s.getRange(2, 1, n - 1, FACT_HDR.length).getValues();
+  for (let i = v.length - 1; i >= 0; i--) {   // mới nhất trước, mỗi (đối tượng, thông tin) giữ 1 dòng
+    const r = v[i], t = r[0] instanceof Date ? r[0].getTime() : 0; if (t < lim) continue;
+    const k = String(r[1]).toLowerCase() + '|' + String(r[2]).toLowerCase(); if (seen[k]) continue; seen[k] = 1;
+    const d = x => x instanceof Date ? Utilities.formatDate(x, "Asia/Ho_Chi_Minh", "dd/MM/yyyy") : String(x);
+    rows.push({dt: String(r[1]), tt: String(r[2]), gt: String(r[3]), nguon: String(r[4]), ngay: d(r[5]) || d(r[0])});
+  }
+  return {ok: true, rows: rows};
+}
+function factsAdd_(b) {
+  const rows = (b.rows || []).filter(r => r && r.length >= 4).map(r => [new Date()].concat(r.slice(0, 7).map(String)));
+  if (!rows.length) return {ok: true, n: 0};
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try { const s = factSheet_(); s.getRange(s.getLastRow() + 1, 1, rows.length, FACT_HDR.length).setValues(rows.map(r => r.concat(Array(FACT_HDR.length - r.length).fill('')).slice(0, FACT_HDR.length))); }
+  finally { lock.releaseLock(); }
+  return {ok: true, n: rows.length};
 }
 /** Chạy 1 lần trong trình soạn thảo để cấp quyền + kiểm tra cấu hình. */
 function setupCheck() {

@@ -67,19 +67,56 @@ def run(c, tab, row, R, who, C):
                 if x["ma"] == "IMG-C1": slots[f"add:{x['id']}"] = {"why": "Mục H2 chưa có ảnh", "banner": False}
     num = docxedit.number(doc)
     hdr = f"URL: {meta['url']} | Ngôn ngữ: {meta['lang']} | Từ khoá: {meta['kw']} | Nguồn file: {nguon}"
-    open(D + "/text.txt", "w", encoding="utf-8").write(docxedit.agent_text(num, hdr))
+    body = docxedit.agent_text(num, hdr)
+    # kho "đã kiểm gần đây" dùng chung cho mọi BTV (0 token): chỉ đưa các đối tượng có tên xuất hiện trong bài
+    days = c.get("kiem_cache_days", 30); reuse = []
+    try:
+        low = body.lower()
+        reuse = [f for f in gw(c, "facts", days=days).get("rows", []) if len(f.get("dt", "")) >= 3 and f["dt"].lower() in low][:80]
+    except Exception as e: log("kho nguồn lỗi", e)
+    if reuse:
+        body += "\n\nĐÃ KIỂM GẦN ĐÂY (dùng lại, không tìm lại):\n" + "\n".join(f"- {f['dt']} | {f['tt']}: {f['gt']} | {f['nguon']} ({f.get('ngay','')})" for f in reuse)
+    open(D + "/text.txt", "w", encoding="utf-8").write(body)
     ctx = lambda k: (text(B[int(k.split(':')[1]) - 1]["runs"]) if B and "runs" in B[int(k.split(':')[1]) - 1] else meta["kw"])[:120]
     slot_txt = "; ".join(f"{k} ({v['why']}; nội dung: {ctx(k)})" for k, v in slots.items()) or "(không có)"
     # ---- 2. Agent kiểm chứng + sửa chữ
     lim = c["limits"]
-    r = {"in": 0, "out": 0, "sec": 0} if resume else claude(c, fill("check_rewrite.md", TODAY=today, MONTH=month, WS=lim["web_search"], WF=lim["web_fetch"], SLOTS=slot_txt), D,
-                                                         tools="Read,Write,WebSearch,WebFetch", max_turns=lim["max_turns_check"])
+    # hạn mức tìm kiếm co giãn theo số mục (H2/H3 ≈ số đối tượng cần kiểm), có trần để giữ token
+    nh = sum(1 for v in num.values() if v[1] in ("H2", "H3"))
+    ws = min(lim.get("web_search_max", 25), max(lim["web_search"], nh + 4))
+    wf = min(lim.get("web_fetch_max", 10), max(lim["web_fetch"], nh // 2))
+    turns = max(lim["max_turns_check"], ws + 15)
+    r = {"in": 0, "out": 0, "sec": 0} if resume else claude(c, fill("check_rewrite.md", TODAY=today, MONTH=month, WS=ws, WF=wf, CACHE_DAYS=days, SLOTS=slot_txt), D,
+                                                         tools="Read,Write,WebSearch,WebFetch", max_turns=turns)
     for k in ("in", "out", "sec"): usage[k] += r[k]
     log(f"  [{slug}] kiểm chứng+sửa ({nguon}, {len(num)} đoạn): vào {r['in']} / ra {r['out']} token, {r['sec']}s")
     j = json.load(open(D + "/edits.json", encoding="utf-8")); edits = j.get("edits", []) if isinstance(j, dict) else j; aq = j.get("anh", {}) if isinstance(j, dict) else {}
     # ---- 3. cổng chất lượng + sửa thẳng vào bài (0 token)
-    edits, qnote = qa.check_edits(edits, {i: v[2] for i, v in num.items()})
+    kiem = [f for f in (j.get("kiem", []) if isinstance(j, dict) else []) if isinstance(f, dict)]
+    edits, qnote = qa.check_edits(edits, {i: v[2] for i, v in num.items()}, {f.get("id"): f.get("dt") for f in kiem if f.get("dt")})
+    # thông tin chưa xác minh/chưa kiểm mà Agent không ghi edit → gộp 1 comment/đoạn cho BTV
+    have = {e.get("id") for e in edits}; pend = {}
+    for f in kiem:
+        if f.get("kq") in ("khong_ro", "chua_kiem") and f.get("id") not in have and f.get("id") in num: pend.setdefault(f["id"], []).append(f)
+    for n, fs in pend.items():
+        a = "; ".join(f"{f.get('tt','')} – {f.get('dt','')}" + (f" ({f['gt']})" if f.get("gt") else "") for f in fs[:4])
+        src = next((f["nguon"] for f in fs if f.get("nguon")), "")
+        lead = "Chưa xác minh được, nguồn mâu thuẫn/không có" if all(f["kq"] == "khong_ro" for f in fs) else "Chưa kiểm (Agent hết lượt tìm)"
+        edits.append({"id": n, "giu_nguyen": True, "_raw": f"{lead}: {a}" + (f" | Nguồn đã xem: {src}" if src else "")})
     st = docxedit.apply(doc, num, edits, c.get("comment_nguon_khi_sua", False))
+    cnt = {k: sum(1 for f in kiem if f.get("kq") == k) for k in ("dung", "sai", "khong_ro", "chua_kiem")}
+    st["kiem_tt"] = len(kiem); st["reuse"] = len(reuse)
+    if kiem and num:
+        h1 = next((v[0] for v in num.values() if v[1] == "H1"), next(iter(num.values()))[0])
+        docxedit.comment(doc, h1, [], f"Agent đã kiểm {len(kiem)} thông tin: {cnt['dung']} đúng · {cnt['sai']} sai (đã sửa/tô vàng) · "
+                         f"{cnt['khong_ro']} chưa xác minh · {cnt['chua_kiem']} chưa kiểm" + (f" · dùng lại {len(reuse)} thông tin BTV khác đã kiểm" if reuse else "") + ". Chi tiết ở các comment trong bài.")
+    json.dump(kiem, open(D + "/kiem.json", "w"), ensure_ascii=False, indent=0)
+    # lưu thông tin đã kiểm (có nguồn mở được, số khớp nguồn) vào kho dùng chung
+    try:
+        rows = [[f.get("dt", ""), f.get("tt", ""), f.get("gt", ""), f["nguon"], f.get("ngay", ""), meta["kw"], who] for f in kiem if qa.fact_ok(f)]
+        if rows: gw(c, "factsAdd", rows=rows)
+        st["luu"] = len(rows)
+    except Exception as e: log("lưu kho nguồn lỗi", e)
     # ---- 4. ảnh (chỉ bài cần sửa ảnh)
     for n, it in plan["img"].items(): build.replace_image(doc, refs[n], it)
     for n, it in plan["add"].items(): build.add_image(doc, refs[n]["end"], it)
@@ -116,7 +153,8 @@ def run(c, tab, row, R, who, C):
     up = gw(c, "upload", title=f"[Agent] {meta['kw']} – {today}", mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             b64=base64.b64encode(open(out, "rb").read()).decode())
     if not up.get("ok"): raise RuntimeError("Tải Docs lỗi: " + str(up.get("err")))
-    note = f"{nguon}: {st['sua']} sửa (tô vàng) · {st['them']} đoạn thêm · {nimg} ảnh · {st['kiem']} comment cần BTV kiểm"
+    note = (f"{nguon}: kiểm {st['kiem_tt']} thông tin · {st['sua']} sửa (tô vàng) · {st['them']} đoạn thêm · {nimg} ảnh · {st['kiem']} comment cần BTV kiểm"
+            + (f" · dùng lại {st['reuse']} từ kho nguồn" if st.get("reuse") else ""))
     return {"link": up["url"], "note": note, "usage": usage, "title": meta["kw"]}
 
 

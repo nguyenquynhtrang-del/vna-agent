@@ -41,5 +41,5 @@ Trạng thái tự đổi: **Đang chạy** → **Xong** (cột Link docs mới 
 
 ## 5. Cho người quản lý
 - `gateway/` – cổng Google (Apps Script) chạy dưới tài khoản người triển khai: nhận bài có khoá chống trùng, tải Docs vào thư mục chung, ghi sheet & tab "Agent - Nhật ký". Cổng **không chứa khoá Claude**.
-- `agent/` – trình trực + luồng sửa bài (`pipeline_goc.py`) + luồng dịch (`pipeline_dich.py`) + prompt (`prompts/`). Token chỉ tốn ở bước Agent kiểm chứng/sửa chữ, chọn ảnh, dịch.
+- `agent/` – trình trực + luồng sửa bài (`pipeline_goc.py`) + luồng dịch (`pipeline_dich.py`) + prompt (`prompts/`). Token chỉ tốn ở bước Agent kiểm chứng/sửa chữ, chọn ảnh, dịch. Agent kiểm **toàn bộ** thông tin kiểm chứng được trong bài; thông tin đã kiểm (có nguồn, số khớp nguồn) lưu vào tab `Agent - Nguồn đã kiểm` để mọi máy dùng lại 30 ngày.
 - Đổi model dịch: `agent/project.json` → `dich_model` (`sonnet`/`haiku`).

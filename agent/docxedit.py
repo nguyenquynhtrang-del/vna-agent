@@ -177,7 +177,9 @@ def apply(doc, num, edits, comment_source=False):
         n = e.get("id")
         if n not in num: st["bo_qua"] += 1; continue
         p = num[n][0]
-        if e.get("giu_nguyen"):
+        if e.get("_raw"):
+            comment(doc, p, [], "Cần BTV kiểm: " + e["_raw"]); st["kiem"] += 1
+        elif e.get("giu_nguyen"):
             comment(doc, p, [], "Cần BTV kiểm: " + short(e) + (f" | Gợi ý: {e['text']}" if e.get("text") else "")); st["kiem"] += 1
         elif e.get("them_sau") and e.get("text"):
             np_, rs = add_after(p, e["text"]); st["them"] += 1
