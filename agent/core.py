@@ -42,13 +42,14 @@ def gw(c, action, **kw):
         except Exception as e:
             if k == 2: return {"ok": False, "err": str(e)}
             time.sleep(5)
-def claude(c, prompt, workdir, tools="Read,Write", model="sonnet", max_turns=30, system=None):
+def claude(c, prompt, workdir, tools="Read,Write", model="sonnet", max_turns=30, system=None, stop_hook=None):
     """Chạy 1 bước Agent bằng tài khoản Claude Code của chính máy này. System prompt tối giản, tắt MCP -> overhead ~5k token."""
     exe = c.get("claude_path") or shutil.which("claude") or "claude"
     t = time.time()
     p = subprocess.run([exe, "-p", "--model", model, "--output-format", "json", "--no-session-persistence",
                         "--strict-mcp-config", "--tools", tools] + (["--allowedTools", tools.replace(",", " ")] if tools else []) + [
-                        "--permission-mode", "acceptEdits", "--max-turns", str(max_turns),
+                        "--permission-mode", "acceptEdits", "--max-turns", str(max_turns)] + (
+                        ["--settings", json.dumps({"hooks": {"Stop": [{"hooks": [{"type": "command", "command": f'"{sys.executable}" "{os.path.join(PKG, "hooks", stop_hook)}"'}]}]}})] if stop_hook else []) + [
                         "--system-prompt", system or "Bạn là Agent nội dung dự án VNA Travel Guide. Làm đúng việc được giao, tiết kiệm token, không hỏi lại."],
                        input=prompt, capture_output=True, text=True, cwd=workdir, encoding="utf-8")   # prompt qua stdin (Windows giới hạn độ dài dòng lệnh)
     try: j = json.loads(p.stdout)

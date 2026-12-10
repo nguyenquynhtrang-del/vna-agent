@@ -9,14 +9,17 @@ from docx.opc.constants import RELATIONSHIP_TYPE as RT
 from docx.text.run import Run
 AUTH="VNA Agent"; NOW=datetime.datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ"); _id=[1000]
 def nid(): _id[0]+=1; return str(_id[0])
+WEB = {"teal": RGBColor(0x00, 0x5A, 0x78), "text": RGBColor(0x29, 0x29, 0x29), "link": "D4AF37"}   # màu bài Travel Guide trên web (đo computed style 10/12/2026)
 def setup(doc):
-    st=doc.styles["Normal"]; st.font.name="Arial"; st.font.size=Pt(11)
-    pf=st.paragraph_format; pf.alignment=WD_ALIGN_PARAGRAPH.JUSTIFY; pf.line_spacing=1.5; pf.space_before=Pt(10); pf.space_after=Pt(10)
-    for h in ("Heading 1","Heading 2","Heading 3","Heading 4"):
-        s=doc.styles[h]; s.font.name="Arial"; s.font.color.rgb=RGBColor(0,0,0)
-        s.paragraph_format.space_before=Pt(10); s.paragraph_format.space_after=Pt(10); s.paragraph_format.line_spacing=1.5
+    """Định dạng theo bài trên web: chữ thường 11pt màu #292929, căn đều, giãn dòng 1.5, cách sau đoạn 10pt;
+    H1 đen đậm, H2/H3 xanh VNA #005A78 đậm (tỉ lệ cỡ chữ như web)."""
+    st=doc.styles["Normal"]; st.font.name="Arial"; st.font.size=Pt(11); st.font.color.rgb=WEB["text"]
+    pf=st.paragraph_format; pf.alignment=WD_ALIGN_PARAGRAPH.JUSTIFY; pf.line_spacing=1.5; pf.space_before=Pt(0); pf.space_after=Pt(10)
+    for h,size,col in (("Heading 1",20,WEB["text"]),("Heading 2",16,WEB["teal"]),("Heading 3",13,WEB["teal"]),("Heading 4",12,WEB["teal"])):
+        s=doc.styles[h]; s.font.name="Arial"; s.font.size=Pt(size); s.font.bold=True; s.font.italic=False; s.font.color.rgb=col
+        s.paragraph_format.space_before=Pt(14); s.paragraph_format.space_after=Pt(6); s.paragraph_format.line_spacing=1.25; s.paragraph_format.alignment=WD_ALIGN_PARAGRAPH.LEFT
     for s in ("List Bullet","List Number"):
-        f=doc.styles[s].paragraph_format; f.alignment=WD_ALIGN_PARAGRAPH.JUSTIFY; f.line_spacing=1.5; f.space_before=Pt(10); f.space_after=Pt(10)
+        f=doc.styles[s].paragraph_format; f.alignment=WD_ALIGN_PARAGRAPH.LEFT; f.line_spacing=1.5; f.space_before=Pt(0); f.space_after=Pt(4)
 def r_el(text, b=False, i=False, deleted=False):
     r=OxmlElement("w:r"); rp=OxmlElement("w:rPr")
     if b: rp.append(OxmlElement("w:b"))
@@ -30,7 +33,7 @@ def link_el(par, url, r):
     rid=par.part.relate_to(url, RT.HYPERLINK, is_external=True)
     h=OxmlElement("w:hyperlink"); h.set(qn("r:id"),rid)
     rp=r.find(qn("w:rPr")); st=OxmlElement("w:rStyle"); st.set(qn("w:val"),"Hyperlink"); rp.insert(0,st)
-    u=OxmlElement("w:u"); u.set(qn("w:val"),"single"); rp.append(u); c=OxmlElement("w:color"); c.set(qn("w:val"),"1155CC"); rp.append(c)
+    u=OxmlElement("w:u"); u.set(qn("w:val"),"single"); rp.append(u); c=OxmlElement("w:color"); c.set(qn("w:val"),WEB["link"]); rp.append(c)
     h.append(r); return h
 def wrap(kind, els):
     w=OxmlElement("w:"+kind); w.set(qn("w:id"),nid()); w.set(qn("w:author"),AUTH); w.set(qn("w:date"),NOW)

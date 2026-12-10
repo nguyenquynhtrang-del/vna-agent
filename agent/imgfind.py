@@ -67,3 +67,24 @@ def find(c, slot, q_en, q_kho, banner, D, extra=()):
 def download(c, x, path):
     b = base64.b64decode(gw(c, "kho", id=x["kho_id"], w=1600)["b64"]) if x.get("kho_id") else get(x.get("dl") or x["full"], 180, raw=True, bot=True)
     im = Image.open(io.BytesIO(b)).convert("RGB"); im.thumbnail((1600, 1600)); im.save(path, quality=88); return im.size
+SOCIAL = re.compile(r"facebook\.com|fb\.com|instagram\.com|tiktok\.com|threads\.net|x\.com|twitter\.com|pinterest|google\.|tripadvisor|booking\.com|agoda|traveloka|foody|vietnamairlines\.com", re.I)
+def official(urls, n=2):
+    """Ảnh do chính đơn vị đăng trên website chính chủ (og:image) → được dùng, ghi nguồn tên đơn vị (Checklist Ảnh A4.1).
+    Mạng xã hội/OTA không tải (cần đăng nhập/không phải chính chủ) – chỉ đưa link vào comment cho BTV."""
+    out = []
+    for u in (urls or [])[:3]:
+        if not u or SOCIAL.search(u): continue
+        try:
+            h = get(u, 30)
+            m = re.search(r'<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)', h) or re.search(r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:image', h)
+            if not m: continue
+            src = urllib.parse.urljoin(u, H.unescape(m.group(1)))
+            b = get(src, 40, raw=True, bot=True); im = Image.open(io.BytesIO(b))
+            site = re.sub(r"^www\.", "", urllib.parse.urlparse(u).netloc)
+            t = re.search(r"<title[^>]*>([^<]{2,80})", h); name = (t.group(1).split("|")[0].split(" - ")[0].strip() if t else site)
+            x = {"full": src, "dl": src, "thumb": src, "_b": b, "w": im.size[0], "h": im.size[1], "page": u, "src": "Web chính chủ", "title": name,
+                 "author": H.unescape(name), "license": "Ảnh đơn vị đăng công khai trên website chính thức", "official": True}
+            if shape_ok(x): out.append(x)
+        except Exception: pass
+        if len(out) >= n: break
+    return out

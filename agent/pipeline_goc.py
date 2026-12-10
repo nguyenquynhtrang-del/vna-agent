@@ -7,7 +7,7 @@ from docx import Document
 from core import HOME, get, doc_id, doc_export, claude, fill, gw, log
 from rich import article, text
 from autocheck import check, img_hash, same
-import imgfind, qa, build, docxedit, factcheck, dvhc
+import imgfind, qa, build, docxedit, factcheck, dvhc, fmt
 
 
 def _save(b, p, size=1600, q=85):
@@ -56,6 +56,7 @@ def orig_url(u):
     return f"https://upload.wikimedia.org/wikipedia/commons/{m.group(1)}" if m else (u or "")
 def img_url(cd): return f"https://drive.google.com/file/d/{cd['kho_id']}/view" if cd.get("kho_id") else orig_url(cd.get("full") or cd.get("dl") or cd.get("src_url") or "")
 def credit(cd):
+    if cd.get("official"): return cd.get("author") or "website chính thức"
     if cd.get("kho_id"): return "Vietnam Airlines" if cd.get("vna", True) else (cd.get("kho") or "Kho ảnh CTV")
     a = re.sub(r"\s*\(more photos\)", "", cd.get("author") or "").strip()
     pg = (cd.get("page") or "") + " " + (cd.get("src") or "")
@@ -90,14 +91,50 @@ def img_pages(task, D, per=3):
         im.thumbnail((1560, 1560)); fn = f"chon_{i // per + 1}.jpg"; im.save(f"{D}/{fn}", quality=70); out.append(fn)
     return out
 def dvhc_block(body, en):
-    """Bảng phường/xã cũ → mới cho đúng các địa chỉ trong phần bài (0 token, nguồn chính thức sapnhap.bando.com.vn)."""
-    try: t = dvhc.table(body)
-    except Exception as e: log("tra DVHC lỗi", e); t = ""
-    if not t: return ""
-    return ("BẢNG ĐƠN VỊ HÀNH CHÍNH MỚI (code đã tra sẵn từ " + dvhc.SRC + " – nguồn chính thức, DÙNG TRỰC TIẾP, KHÔNG tìm lại):\n" + t +
-            "\nĐịa chỉ còn tên phường/xã cũ hoặc cấp quận/huyện → sửa sang đơn vị mới theo bảng (ma CT-A4, nguon = " + dvhc.SRC + "), bỏ cấp quận/huyện" +
-            ("; bài tiếng Anh viết không dấu + \"Ward\"/\"Commune\" (vd An Hai Ward, Da Nang City)" if en else "") +
-            ". Dòng \"bị chia vào\": dùng 1 lần tìm theo số nhà/tên đường để chọn đúng phường; không chắc thì giu_nguyen.\n")
+    """Bảng phường/xã cũ → mới cho đúng các địa chỉ trong phần bài (0 token, nguồn chính thức sapnhap.bando.com.vn).
+    Code đã tự sửa các trường hợp chắc chắn trước khi Agent đọc; bảng này chỉ còn phường bị chia + phường không có trong danh mục."""
+    try: t = dvhc.table(body); unk = []
+    except Exception as e: log("tra DVHC lỗi", e); t = ""; unk = []
+    try:
+        for l in body.splitlines(): unk += dvhc.unknown(l)
+        unk = list(dict.fromkeys(unk))[:20]
+    except Exception: unk = []
+    inc = []
+    for l in body.splitlines():
+        m = re.match(r"\[(\d+)\]\s+(P|LI|Ô-BẢNG)\s+(.*)", l)
+        if not m: continue
+        for seg in (m.group(3).split(" | ") if m.group(2) == "Ô-BẢNG" else [m.group(3)]):
+            ms = dvhc.incomplete(seg, en)
+            if ms: inc.append((int(m.group(1)), seg[:110], ms))
+    dvhc_block.inc = inc
+    if not t and not unk and not inc: return ""
+    s = "ĐỊA CHỈ HÀNH CHÍNH (code đã tra " + dvhc.SRCS + " và tự sửa phần chắc chắn; còn lại BẠN PHẢI XỬ LÝ HẾT):\n"
+    if t: s += t + "\nDòng \"bị chia vào\": tìm theo số nhà/tên đường để chọn đúng phường mới (ma CT-A4).\n"
+    if unk: s += ("Phường/xã KHÔNG có trong danh mục 07/2025 (đã gộp từ đợt trước) → tìm phường hiện tại của đúng địa chỉ đó (Google Maps/website cơ sở/báo về sáp nhập) rồi sửa: "
+                  + "; ".join(unk) + "\n")
+    if inc:
+        s += ("ĐỊA CHỈ CHƯA ĐỦ \"Số nhà + đường, phường/xã, tỉnh/thành phố\" – BẮT BUỘC bổ sung từng dòng (hook sẽ chặn nếu bỏ sót): "
+              "tìm địa chỉ hiện tại của đúng cơ sở (website chính chủ, Google Maps, báo/OTA uy tín) → ghi đủ số nhà + đường, phường/xã MỚI, tỉnh/thành mới "
+              + ("(vd \"191 Ba Trieu Street, Hai Ba Trung Ward, Hanoi\"). " if en else "(vd \"191 Bà Triệu, phường Hai Bà Trưng, Hà Nội\"). ")
+              + "Chỉ tìm được phường CŨ thì cứ ghi phường cũ, code tự đổi sang phường mới theo bảng VnExpress + sapnhap. Mã CT-A4, nguon = URL nơi thấy địa chỉ.\n"
+              + "\n".join(f"- [{i}] {tx} → thiếu {', '.join(ms)}" for i, tx, ms in inc[:60]) + "\n")
+    s += ("Bài tiếng Anh viết không dấu + \"Ward\"/\"Commune\" (vd Hai Chau Ward, Da Nang City). " if en else "") + "Không chắc → giu_nguyen kèm pho_bien/nguon_ds/de_xuat.\n"
+    return s
+def rules(c, en):
+    """Quy chuẩn viết đọc thẳng từ tab Checklist (sửa sheet là Agent áp dụng luôn); lỗi thì dùng file prompt dự phòng.
+    Chỉ lấy dòng Agent tự sửa bằng chữ (N0, T2.4, P, V, F4.1); bỏ dòng code tự làm (✔ Code) và dòng BTV/người duyệt (✘)."""
+    try:
+        v = gw(c, "read", tab="Checklist Tiếng Anh" if en else "Checklist Tiếng Việt")["values"]
+        L = []
+        for r in v:
+            r = (list(r) + [""] * 6)[:6]
+            if not re.match(r"^(N0\.|T2\.4|P\d|V\d|F4\.1)", r[0]) or r[4].startswith(("✘", "✔ Code")): continue
+            L.append(f"- {r[0]} {r[1]}: {r[2]}" + (f" (vd: {r[3]})" if r[3] and len(r[3]) < 80 else ""))
+        if len(L) > 15:
+            head = ("QUY CHUẨN VIẾT TIẾNG ANH" if en else "QUY CHUẨN VIẾT TIẾNG VIỆT") + " (tab Checklist – làm SAU khi đã kiểm xong thông tin; sửa chỗ sai rõ, mã CT-C4, không cần nguồn, không đổi con số):"
+            return head + "\n" + "\n".join(L)
+    except Exception as e: log("đọc checklist lỗi, dùng prompt dự phòng", e)
+    return fill("trinh_bay_en.md" if en else "trinh_bay_vi.md")
 def run(c, tab, row, R, who, C):
     g = lambda k: R[C[k] - 1].strip() if k in C else ""
     meta = {k: g(k) for k in c["cols"]["goc"]}; meta.update(tab=tab, row=row)
@@ -106,8 +143,8 @@ def run(c, tab, row, R, who, C):
     if not resume: shutil.rmtree(D, ignore_errors=True)
     os.makedirs(D + "/old", exist_ok=True); usage = {"in": 0, "out": 0, "sec": 0}
     today = time.strftime(c["today_fmt"]); month = time.strftime("%m/%Y")
-    use_docs = meta["docs_status"] == "Còn" and meta["anh"] == "Đúng" and doc_id(meta["docs_cu"])
-    need_img = (not use_docs) and "ảnh" in meta["next"].lower()
+    use_docs = False   # 100% dựng lại từ bài đang đăng trên web, giữ định dạng web (Docs cũ chỉ dùng để lấy ảnh BTV đã thay)
+    need_img = "ảnh" in meta["next"].lower()
     EN = "anh" in qa.fold(meta["lang"])   # bài tiếng Anh: quy chuẩn trình bày + "Source:"
     plan = {"img": {}, "add": {}, "notes": {}}; slots = {}; refs = {}; B = []
     # ---- 1. nguồn bài (0 token)
@@ -120,7 +157,7 @@ def run(c, tab, row, R, who, C):
         for n, x in [(i, b) for i, b in enumerate(B, 1) if b["t"] == "img"]:
             try: b = get(x["src"], 60, raw=True); _save(b, f"{D}/old/{n}.jpg", 1000, 72); H[n] = img_hash(b)
             except Exception: broken.append(n)
-        doc, refs = build.build_plain(d, lambda n: f"{D}/old/{n}.jpg" if os.path.exists(f"{D}/old/{n}.jpg") else None, strip_num=EN)
+        doc, refs = build.build_plain(d, lambda n: f"{D}/old/{n}.jpg" if os.path.exists(f"{D}/old/{n}.jpg") else None)
         nguon = "dựng lại từ bài web" + (" (Docs cũ đã xoá)" if meta["docs_status"] != "Còn" else "")
         if need_img:   # ảnh BTV đã thay ở Docs cũ → khớp thứ tự với web; ảnh vỡ/thiếu → tìm ảnh mới
             dimg = []
@@ -161,6 +198,18 @@ def run(c, tab, row, R, who, C):
                 for n, why in bad.items(): slots[f"img:{n}"] = {"why": "Ảnh sai: " + why, "banner": False, "q": re.sub(r"^[\d.\s]+", "", sec(n)[0])}
             for x in check(d, int(time.strftime("%Y"))):
                 if x["ma"] == "IMG-C1": slots[f"add:{x['id']}"] = {"why": "Mục H2 chưa có ảnh", "banner": False}
+    # ---- 1b. địa chỉ hành chính mới bằng code (0 token): phường/xã cũ có đúng 1 đơn vị mới + bỏ cấp quận/huyện → sửa thẳng, Agent khỏi tốn lượt
+    n_addr = 0
+    if c.get("dvhc_code", True):
+        from docx.oxml.ns import qn as _qn
+        for p_ in list(doc.element.body.iter(_qn("w:p"))):
+            tx_ = docxedit.text_of(p_)
+            try: new_, ch_ = dvhc.fix(tx_, EN)
+            except Exception as e: log("dvhc lỗi", e); break
+            if ch_:
+                rs_ = docxedit.replace_text(p_, new_)
+                if rs_: docxedit.comment(doc, p_, rs_, "Đã update thông tin mới\nNguồn: " + dvhc.SRCS); n_addr += 1
+        if n_addr: log(f"  [{slug}] địa chỉ hành chính mới (code): {n_addr} đoạn")
     num = docxedit.number(doc)
     hdr = f"URL: {meta['url']} | Ngôn ngữ: {meta['lang']} | Từ khoá: {meta['kw']} | Nguồn file: {nguon}"
     full = docxedit.agent_text(num, hdr)
@@ -190,22 +239,29 @@ def run(c, tab, row, R, who, C):
                 if nh > 1 and (nh - 1) % per == 0: cuts.append(k)
         cuts.append(len(ids)); chunks = [ids[cuts[x]:cuts[x + 1]] for x in range(len(cuts) - 1) if cuts[x] < cuts[x + 1]]
         if len(chunks) > 1 and len(chunks[-1]) < 25: chunks[-2] += chunks.pop()   # phần cuối ngắn (FAQ/kết luận) gộp vào phần trước, đỡ 1 lượt Agent
-        edits, kiem, aq = [], [], {}
+        edits, kiem, aq = [], [], {}; TB = rules(c, EN)
         for ci, part in enumerate(chunks):
             sub = {i: num[i] for i in part}; body = docxedit.agent_text(sub, hdr + (f" | Phần {ci + 1}/{len(chunks)} của bài (chỉ kiểm & sửa các đoạn dưới đây)" if len(chunks) > 1 else ""))
             lowp = body.lower(); ru = [f for f in reuse if f["dt"].lower() in lowp]
             if ru: body += "\n\nĐÃ KIỂM GẦN ĐÂY (dùng lại, không tìm lại):\n" + "\n".join(f"- {f['dt']} | {f['tt']}: {f['gt']} | {f['nguon']} ({f.get('ngay','')})" for f in ru)
             open(D + "/text.txt", "w", encoding="utf-8").write(body)
+            DV = dvhc_block(body, EN)
+            if EN: open(D + "/.en", "w").close()
+            elif os.path.exists(D + "/.en"): os.remove(D + "/.en")
             fn = D + f"/edits_{ci + 1}.json"
             if not (resume and os.path.exists(fn)):
-                if os.path.exists(D + "/edits.json"): os.remove(D + "/edits.json")
+                for f_ in ("edits.json", ".hook_n", "hook_log.json"):   # addr_todo.json giữ lại cho hook
+                    if os.path.exists(D + "/" + f_): os.remove(D + "/" + f_)
                 r = claude(c, fill("check_rewrite.md", TODAY=today, MONTH=month, CACHE_DAYS=days, SLOTS=slot_txt if ci == 0 else "(không có)",
-                                             NGUON_CHUAN=fill("nguon_chuan.md"), DVHC=dvhc_block(body, EN), TRINH_BAY=fill("trinh_bay_en.md" if EN else "trinh_bay_vi.md")), D,
-                           tools="Read,Write,WebSearch,WebFetch", max_turns=lim.get("max_turns_check", 150))
+                                             NGUON_CHUAN=fill("nguon_chuan.md"), DVHC=DV, TRINH_BAY=TB), D,
+                           tools="Read,Write,WebSearch,WebFetch", max_turns=lim.get("max_turns_check", 150), stop_hook="qc_stop.py")
                 for k in ("in", "out", "sec"): usage[k] += r[k]
                 log(f"  [{slug}] kiểm chứng+sửa phần {ci + 1}/{len(chunks)} ({nguon}, {len(part)} đoạn): vào {r['in']} / ra {r['out']} token, {r['sec']}s")
                 if not os.path.exists(D + "/edits.json"): raise RuntimeError(f"Agent không ghi kết quả phần {ci + 1}: " + str(r.get("result", ""))[:200])
                 os.replace(D + "/edits.json", fn)
+                if os.path.exists(D + "/hook_log.json"):
+                    hl = json.load(open(D + "/hook_log.json")); os.replace(D + "/hook_log.json", D + f"/hook_log_{ci + 1}.json")
+                    log(f"  [{slug}] hook QC phần {ci + 1}: chặn {hl.get('lan_chan', 0)} lần, còn {len(hl.get('thieu_kiem', []))} đoạn chưa kiểm")
             j = json.load(open(fn, encoding="utf-8"))
             if isinstance(j, list): j = {"edits": j}
             edits += [e for e in j.get("edits", []) if isinstance(e, dict) and e.get("id") in sub]
@@ -223,8 +279,18 @@ def run(c, tab, row, R, who, C):
     for n, fs in pend.items():
         a = "; ".join(f"{f.get('tt','')} – {f.get('dt','')}" + (f" ({f['gt']})" if f.get("gt") else "") for f in fs[:4])
         src = next((f["nguon"] for f in fs if f.get("nguon")), "")
-        lead = "Chưa xác minh được, nguồn mâu thuẫn/không có" if all(f["kq"] == "khong_ro" for f in fs) else "Chưa kiểm (Agent hết lượt tìm)"
-        edits.append({"id": n, "giu_nguyen": True, "_raw": f"{lead}: {a}" + (f" | Nguồn đã xem: {src}" if src else "")})
+        srcs = list(dict.fromkeys(f["nguon"] for f in fs if f.get("nguon")))
+        edits.append({"id": n, "giu_nguyen": True, "pho_bien": "các nguồn đã xem chưa thống nhất/chưa nhắc tới: " + a, "nguon_ds": srcs,
+                      "de_xuat": "giữ nguyên nếu BTV xác nhận được trên Google Maps/fanpage, không thì bỏ chi tiết này"})
+    hook_miss = []
+    for ci in range(len(chunks)):
+        fp = D + f"/hook_log_{ci + 1}.json"
+        if os.path.exists(fp): hook_miss += json.load(open(fp)).get("thieu_kiem", [])
+    have2 = {e.get("id") for e in edits} | {f.get("id") for f in kiem}
+    hook_miss = [i for i in hook_miss if i in num and i not in have2]
+    for i in hook_miss:
+        edits.append({"id": i, "giu_nguyen": True, "pho_bien": "Agent chưa kiểm được thông tin trong đoạn này (đã hết lượt bổ sung)", "nguon_ds": [],
+                      "de_xuat": "BTV kiểm các số liệu, giá, giờ, địa chỉ trong đoạn"})
     st = docxedit.apply(doc, num, edits)
     cnt = {k: sum(1 for f in kiem if f.get("kq") == k) for k in ("dung", "sai", "khong_ro", "chua_kiem")}
     st["kiem_tt"] = len(kiem); st["reuse"] = len(reuse)
@@ -241,7 +307,13 @@ def run(c, tab, row, R, who, C):
     nimg = sum(1 for it in plan["img"].values() if it.get("comment")) + len(plan["add"])
     if slots:
         def place(k, item):
-            n = int(k.split(":")[1]); (build.replace_image(doc, refs[n], item) if k.startswith("img:") else build.add_image(doc, refs.get(n + 1, refs[n])["end"], item))
+            n = int(k.split(":")[1])
+            if k.startswith("img:"): build.replace_image(doc, refs[n], item); return
+            # ảnh thêm mới đặt ở CUỐI mục (sau khối cuối cùng trước heading kế tiếp), không đặt ngay dưới heading
+            m = n
+            while m < len(B) and B[m]["t"] not in ("h1", "h2", "h3", "h4"): m += 1
+            end = next((refs[j]["end"] for j in range(m, n, -1) if j in refs), refs.get(n + 1, refs[n])["end"])
+            build.add_image(doc, end, item)
         def note(k, why, ly_do, cd, bai=""):
             return (("Đã thêm ảnh" if k.startswith("add:") else "Đã thay ảnh") + f" | {why}" + (f" · {ly_do}" if ly_do else "")
                     + f" | Ảnh: {img_url(cd)}" + (f" | Giấy phép: {cd['license']}" if cd.get("license") else "")
@@ -279,7 +351,8 @@ def run(c, tab, row, R, who, C):
             rel = [{"src": "Kho ảnh đã chọn", "title": x["chu_de"], "thumb": x["src"], "full": x["src"], "dl": x["src"], "license": x["license"],
                     "author": x["author"], "page": x["page"], "date": "", "w": 0, "h": 0, "bai": x["bai"]}
                    for x in lib if not x["kho_id"] and x["src"] not in used and kw_ & words(x["chu_de"], x["bai"])][:6]
-            cands, sp = imgfind.find(c, k.replace(":", "_"), en, qk, False, D, extra=rel)   # folder ảnh VNA/CTV trước
+            off = imgfind.official(q.get("trang") or [])   # ảnh website chính chủ của địa điểm (ghi nguồn tên đơn vị)
+            cands, sp = imgfind.find(c, k.replace(":", "_"), en, qk, False, D, extra=off + rel)   # folder ảnh VNA/CTV trước
             cands = [x for x in cands if x.get("full") not in used]
             old = f"{D}/old/{n}.jpg" if k.startswith("img:") and os.path.exists(f"{D}/old/{n}.jpg") else None
             task[k] = {"why": v["why"], "old": old, "context": ctx(k), "sheet": sp, "topic": topic,
@@ -312,6 +385,8 @@ def run(c, tab, row, R, who, C):
                 bq = x.get("ban_quyen"); ga = x.get("gen_ai"); msg = f"Cần BTV xử lý ảnh · {v['why']}: không có ảnh đạt chuẩn (đúng nội dung, ngang/vuông ≥1000px, không trùng) trong kho VNA/CTV/kho đã chọn/ảnh tự do. Tìm ảnh xin phép tác giả hoặc mua theo tab Checklist Ảnh."
                 if bq: msg += f" Xin phép: {bq.get('chu_so_huu','')} – {bq.get('link','')} ({bq.get('lien_he','')}). Tin nhắn mẫu: \"{bq.get('tin_nhan','')}\""
                 if ga: msg += f" Hoặc gen ảnh AI (không ghi nguồn), prompt: \"{ga}\""
+                tr = [u for u in (aq.get(k, {}).get("trang") or []) if u]
+                if tr: msg += " Ảnh trên website/fanpage chính chủ (ảnh đơn vị đăng được dùng, ghi nguồn tên đơn vị): " + " ; ".join(tr[:2])
                 target = refs[n].get("img") if k.startswith("img:") else refs[n]["end"]
                 if target is not None and target.tag == qn_p(): docxedit.comment(doc, target, [], msg)
         if saved:
@@ -323,6 +398,39 @@ def run(c, tab, row, R, who, C):
         if inet and refs[inet[0]].get("img") is not None:
             docxedit.comment(doc, refs[inet[0]]["img"], [], f"Cần BTV kiểm nguồn ảnh: {len(inet)} ảnh giữ nguyên đang ghi 'Nguồn: Internet' (ảnh số "
                              + ", ".join(str(webs.index(n) + 1) for n in inet) + "). Theo hướng dẫn Thay ảnh VNA không ghi Internet → ghi đúng tên đơn vị/tác giả, hoặc thay ảnh.")
+    # ---- 4a. đổi phường cũ Agent vừa ghi sang phường mới (0 token, 2 nguồn VnExpress + sapnhap)
+    from docx.oxml.ns import qn as _qn
+    for p_ in list(doc.element.body.iter(_qn("w:p"))):
+        tx_ = docxedit.text_of(p_)
+        try: new_, ch_ = dvhc.fix(tx_, EN)
+        except Exception: break
+        if ch_:
+            rs_ = docxedit.replace_text(p_, new_)
+            if rs_ and p_.find(".//" + _qn("w:commentRangeStart")) is None: docxedit.comment(doc, p_, rs_, "Đã update thông tin mới\nNguồn: " + dvhc.SRCS)
+            n_addr += 1
+    # ---- 4b. rà địa chỉ còn sót (0 token): còn cấp quận/huyện, phường/xã cũ, hoặc thiếu phường/tỉnh mà chưa có comment → comment BTV
+    n_left = 0
+    for p_ in doc.element.body.iter(_qn("w:p")):
+        ow_ = dvhc.old_wards(docxedit.text_of(p_), EN)
+        if ow_:
+            docxedit.comment(doc, p_, [], docxedit.need_check({"pho_bien": "; ".join(f"{o} là tên cũ" + (f", nay thuộc 1 trong: {', '.join(c)}" if c else " (đã gộp trước 2025)") for o, c in ow_), "nguon": dvhc.SRCS,
+                             "de_xuat": "chọn phường/xã mới theo số nhà + đường"})); n_left += 1; continue
+        if p_.find(".//" + _qn("w:commentRangeStart")) is not None: continue
+        ms_ = dvhc.incomplete(docxedit.text_of(p_), EN)
+        if ms_:
+            docxedit.comment(doc, p_, [], docxedit.need_check({"pho_bien": "Địa chỉ còn thiếu " + ", ".join(ms_) + " (Agent chưa tìm được địa chỉ đầy đủ)", "nguon": dvhc.SRCS,
+                             "de_xuat": "ghi đủ: Số nhà + đường, phường/xã mới, tỉnh/thành phố"})); n_left += 1; continue
+        if p_.find(".//" + _qn("w:commentRangeStart")) is not None: continue
+        lo = dvhc.leftovers(docxedit.text_of(p_), EN)
+        if lo:
+            docxedit.comment(doc, p_, [], docxedit.need_check({"pho_bien": lo, "nguon": dvhc.SRCS,
+                             "de_xuat": "bỏ cấp quận/huyện; phường bị chia thì chọn phường mới theo số nhà/tên đường"})); n_left += 1
+    # ---- 4c. chuẩn hoá định dạng theo checklist – bước cuối (0 token)
+    fs = fmt.run(doc, EN); log(f"  [{slug}] định dạng: {fs}")
+    # ---- 4d. hook kiểm cuối theo checklist (0 token)
+    import audit
+    ok_, errs = audit.run(doc, EN, hook_miss)
+    log(f"  [{slug}] hook kiểm cuối: " + ("ĐẠT" if ok_ else "; ".join(errs)))
     # ---- 5. lưu + tải lên
     out = f"{D}/{slug}_agent.docx"; doc.save(out); mb = docxedit.shrink(out)
     log(f"  [{slug}] file Docs: {mb[0]} → {mb[1]} MB")
@@ -330,7 +438,8 @@ def run(c, tab, row, R, who, C):
             b64=base64.b64encode(open(out, "rb").read()).decode())
     if not up.get("ok"): raise RuntimeError("Tải Docs lỗi: " + str(up.get("err")))
     note = (f"{nguon}: kiểm {st['kiem_tt']} thông tin · {st['sua']} sửa (tô vàng) · {st['them']} đoạn thêm · {nimg} ảnh · {st['kiem']} comment cần BTV kiểm"
-            + (f" · dùng lại {st['reuse']} từ kho nguồn" if st.get("reuse") else ""))
+            + (f" · dùng lại {st['reuse']} từ kho nguồn" if st.get("reuse") else "")
+            + (f" · {n_addr} địa chỉ đổi theo sapnhap" if n_addr else "") + (" · Hook QC: đạt" if ok_ else " · Hook QC chưa đạt: " + "; ".join(errs)) + (f" · {n_left} địa chỉ cần BTV chọn phường" if n_left else ""))
     return {"link": up["url"], "note": note, "usage": usage, "title": meta["kw"]}
 
 

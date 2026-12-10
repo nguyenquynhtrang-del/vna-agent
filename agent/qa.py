@@ -53,7 +53,7 @@ def check_edits(edits, olds, names=None):
             except Exception: pass
         if e.get("nguon") and VNA_INFO.search(e["nguon"]): e["nguon"] = ""   # chính bài đang kiểm → không phải nguồn
         if not e.get("nguon"):
-            e.update(giu_nguyen=True, ly_do=e["ly_do"] + " (chưa có nguồn)"); moved += 1; out.append(e); continue
+            e.update(giu_nguyen=True, _why="chưa có nguồn đọc được"); moved += 1; out.append(e); continue
         u = e["nguon"]
         src = src_of(u)
         if src is None:
@@ -64,14 +64,14 @@ def check_edits(edits, olds, names=None):
                 and W(e.get("moi") if "cu" in e else e.get("text")) <= W(e.get("cu") if "cu" in e else olds.get(e.get("id"))):
             out.append(e); continue   # chỉ xoá cấp quận/huyện đã bãi bỏ (07/2025), không thêm tên mới → nguồn chung về sáp nhập là đủ
         if dt and e.get("ma") not in ("CT-A10", "CT-C2", "CT-A3") and not name_in(dt, u):
-            e.update(giu_nguyen=True, ly_do=e["ly_do"] + f" (nguồn không nói về {dt} → chưa sửa)"); moved += 1; out.append(e); continue
+            e.update(giu_nguyen=True, _why=f"nguồn không nhắc tới {dt}"); moved += 1; out.append(e); continue
         old = olds.get(e.get("id"), "")
         new = e.get("text") or ""
         oldn = {norm(m) for m in NUM.findall(old)}
         import time as _t; yrs = {str(int(_t.strftime("%Y")) + k) for k in (0, 1)}   # đổi mốc năm 2025→2026/2027 không cần nguồn
         miss = [m for m in NUM.findall(new) if norm(m) not in oldn and len(norm(m)) >= 3 and norm(m) not in src and norm(m) not in yrs]
         if miss:
-            e.update(giu_nguyen=True, ly_do=e["ly_do"] + f" (số {', '.join(miss[:3])} không có trong nguồn → chưa sửa)"); moved += 1
+            e.update(giu_nguyen=True, _why=f"số {', '.join(miss[:3])} không thấy trong nguồn"); moved += 1
         out.append(e)
     note = ", ".join(x for x in [f"{moved} sửa bị chuyển sang cần xác minh" if moved else "", f"{blocked} nguồn chặn kiểm tra" if blocked else ""] if x)
     return out, note

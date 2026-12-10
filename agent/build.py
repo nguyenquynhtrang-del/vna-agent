@@ -50,7 +50,7 @@ def build_plain(d, old_img, strip_num=False):
             for ri, row in enumerate(rows):
                 for ci, cell in enumerate(row):
                     p = tb.cell(ri, ci).paragraphs[0]; p.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.LEFT
-                    if ri == 0:
+                    if ri == 0 and len(rows) > 1:   # khung 1 dòng (box ghi chú) giữ nguyên định dạng web
                         for r in cell: r["b"] = True
                     plain_par(p, cell)
             refs[n] = {"end": tb._tbl}
@@ -75,6 +75,8 @@ def replace_image(doc, ref, item):
     par = Paragraph(p, doc._body); r = picture_run(par, item["path"])
     if item.get("comment"): docxedit.comment(doc, p, [r], item["comment"])
     if item.get("caption") and ref.get("cap") is not None: docxedit.replace_text(ref["cap"], item["caption"])
+    elif item.get("caption"):
+        cp, _ = docxedit.add_after(p, item["caption"]); Paragraph(cp, doc._body).alignment = WD_ALIGN_PARAGRAPH.CENTER
 
 
 def add_image(doc, after_el, item):

@@ -124,7 +124,7 @@ def replace_text(p, new):
         hl = c[2] if (nxt is not None and nxt[2] is c[2]) else None
         return c[1], hl
     if sm.ratio() < 0.5:
-        rp, _ = base(1); segs.append((new, rp, None, True))
+        segs.append((new, _dominant(chars), None, True))
     else:
         for op, i1, i2, j1, j2 in sm.get_opcodes():
             c1, c2 = pos[i1], pos[i2]
@@ -141,6 +141,19 @@ def replace_text(p, new):
     return _emit(p, segs)
 
 
+def _dominant(chars):
+    """rPr chiếm nhiều ký tự nhất trong đoạn (bỏ đậm) → đoạn viết lại/thêm mới giữ đúng kiểu chữ của đoạn (vd cả đoạn nghiêng)."""
+    cnt = {}
+    for ch, rp, hl in chars:
+        if ch.strip() and hl is None: cnt[id(rp)] = (cnt.get(id(rp), (0, rp))[0] + 1, rp)
+    if not cnt: return None
+    rp = max(cnt.values(), key=lambda x: x[0])[1]
+    if rp is None: return None
+    rp = copy.deepcopy(rp)
+    for x in rp.findall(qn("w:b")) + rp.findall(qn("w:highlight")) + rp.findall(qn("w:rStyle")) + rp.findall(qn("w:u")) + rp.findall(qn("w:color")): rp.remove(x)
+    return rp
+
+
 def add_after(p, text, plain=False):
     """Chèn đoạn mới (tô vàng) ngay sau p, cùng kiểu đoạn trừ heading."""
     np_ = OxmlElement("w:p"); ppr = p.find(qn("w:pPr"))
@@ -150,7 +163,7 @@ def add_after(p, text, plain=False):
         for x in ppr.findall(qn("w:numPr")): ppr.remove(x)
         np_.append(ppr)
     p.addnext(np_)
-    r = _run(text, None, not plain); np_.append(r); return np_, [r]
+    r = _run(text, _dominant(_ptext(p)[0]), not plain); np_.append(r); return np_, [r]
 
 
 def comment(doc, p, runs, text):
@@ -163,17 +176,27 @@ def comment(doc, p, runs, text):
     doc.add_comment(objs if runs[0] is not runs[-1] else objs[0], text=text, author=AUTH, initials="AG")
 
 
-def short(e):
-    """Comment ngắn: lỗi gì → vì sao | nguồn."""
-    s = f"{e.get('ma','')} · {e['ly_do'].strip()}"
-    if e.get("nguon"): s += f" | Nguồn: {e['nguon']}" + (f" ({e['ngay_nguon']})" if e.get("ngay_nguon") else "")
-    return s
+def need_check(e):
+    """Comment cho chỗ Agent chưa đủ căn cứ để sửa thẳng – 4 dòng, không mã lỗi."""
+    src = e.get("nguon_ds") or e.get("nguon") or ""
+    if isinstance(src, list): src = "\n".join(src)
+    pb = (e.get("pho_bien") or "").strip()
+    if not pb and (e.get("moi") or e.get("text")): pb = "Nguồn ghi: " + (e.get("moi") or e.get("text"))
+    if e.get("_why"): pb = (pb + f" ({e['_why']})").strip()
+    dx = (e.get("de_xuat") or "").strip()
+    if not dx and e.get("cu") and e.get("moi"): dx = (f"Sửa thành: {e['moi']}" if e["cu"].strip() == "*" else f"Sửa \"{e['cu']}\" thành \"{e['moi']}\"")
+    ids = lambda t: re.sub(r"\s*(?:ở|tại|tai|at|in)?\s*\[\d+\](?:\s*(?:,|và|and)\s*\[\d+\])*", "", t or "")   # BTV không thấy số đoạn [n]
+    pb, dx = ids(pb), ids(dx)
+    return ("Cần BTV check lại thông tin\n"
+            f"Thông tin phổ biến tìm được: {pb or 'chưa tìm được nguồn nào nhắc tới ' + (e.get('ly_do') or 'chi tiết này')}\n"
+            f"Nguồn: {src or 'không có'}\n"
+            f"Đề xuất chỉnh sửa: {dx or 'giữ nguyên nếu BTV xác nhận được, không thì bỏ chi tiết này'}")
 
 
 def updated(e):
     """Comment cho chỗ đã tra cứu & sửa: chỉ 'Đã update thông tin mới' + nguồn."""
     if not e.get("nguon"): return None
-    return "Đã update thông tin mới | Nguồn: " + e["nguon"] + (f" ({e['ngay_nguon']})" if e.get("ngay_nguon") else "")
+    return "Đã update thông tin mới\nNguồn: " + e["nguon"] + (f" ({e['ngay_nguon']})" if e.get("ngay_nguon") else "")
 
 
 def apply(doc, num, edits):
@@ -185,9 +208,9 @@ def apply(doc, num, edits):
         if n not in num: st["bo_qua"] += 1; continue
         p = num[n][0]
         if e.get("_raw"):
-            comment(doc, p, [], "Cần BTV kiểm: " + e["_raw"]); st["kiem"] += 1
+            comment(doc, p, [], need_check({"pho_bien": e["_raw"]})); st["kiem"] += 1
         elif e.get("giu_nguyen"):
-            comment(doc, p, [], "Cần BTV kiểm: " + short(e) + (f" | Gợi ý: {e['text']}" if e.get("text") else "")); st["kiem"] += 1
+            comment(doc, p, [], need_check(e)); st["kiem"] += 1
         elif e.get("them_sau") and e.get("text"):
             np_, rs = add_after(p, e["text"]); st["them"] += 1
             if updated(e): comment(doc, np_, rs, updated(e))

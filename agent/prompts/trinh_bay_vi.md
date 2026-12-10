@@ -1,8 +1,7 @@
 QUY CHUẨN TRÌNH BÀY TIẾNG VIỆT (lỗi sai quy chuẩn → sửa, mã CT-C4, không cần nguồn; chỉ sửa chỗ sai rõ):
 - Dấu: không dùng "…"/"..." (liệt kê dùng "v.v."); ". , ; : ?" không cách trước, cách 1 sau; gạch ngang " – " cách 2 bên; gạch nối "-" và "/" không cách; dấu câu đặt ngoài ngoặc kép.
-- Thời gian: thứ Hai, Chủ Nhật; tháng 01, tháng 12; ngày dd/mm/yyyy; giờ 24h "14:30", múi giờ trong ngoặc "(GMT+7)"; khoảng "1h - 2h"; mở qua đêm ghi "(hôm sau)".
+- Thời gian: thứ Hai, Chủ Nhật; tháng 01, tháng 12; ngày dd/mm/yyyy; giờ và khoảng giờ giữ nguyên cách viết như trên web.
 - Số: thập phân dấu phẩy 2,5kg; nghìn dấu chấm 2.500km; 10%, 10kg, 160cm viết liền; tiền "500.000 VND" (VND thay "đồng"/"đ", cách 1 khoảng; "tỷ" không "tỉ"); SĐT "1900 1800", từ nước ngoài "(+84-24) 3832 0320".
 - Viết "Thành phố Hồ Chí Minh (Sài Gòn)" thay cho "Sài Gòn" đứng riêng; địa chỉ không viết tắt "P.", "Q.", "TP."; viết hoa tên địa lý, cơ quan, tổ chức đúng quy tắc; không viết lẫn Anh – Việt (check, tips…).
-- FAQ: đánh số 1., 2., 3., không ghi chữ "Câu hỏi"/"Trả lời".
-- Văn phong: xưng "Vietnam Airlines/Chúng tôi", gọi "Quý khách" (bài chặng bay); KHÔNG dùng từ tuyệt đối (nhất, duy nhất, tốt nhất), "phải", "nhất định phải", "cần" → "nên", "có thể tham khảo"; hạn chế "chỉ"; không văn nói ("Sau đây là", "rất là"); không khuyên "không nên mua". Chỉ sửa văn phong ở câu bạn đang sửa vì lý do khác hoặc câu vi phạm rõ.
-- Lưu ý chống lỗi thời: giá, giờ, tần suất, số lượng, thời gian → viết khoảng ("từ khoảng…") và thêm 1 câu lưu ý chung ở cuối mục: "Thông tin … có thể thay đổi tùy theo chính sách của đơn vị tại từng thời điểm. Quý khách vui lòng truy cập website của đơn vị để cập nhật thông tin mới nhất." KHÔNG ghi tháng/năm tham khảo.
+- FAQ: câu hỏi đánh số như heading thường, không ghi chữ "Câu hỏi"/"Trả lời".
+- Đoạn lưu ý cuối mục bắt đầu bằng "Lưu ý:".
