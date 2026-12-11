@@ -120,6 +120,42 @@ def dvhc_block(body, en):
               + "\n".join(f"- [{i}] {tx} → thiếu {', '.join(ms)}" for i, tx, ms in inc[:60]) + "\n")
     s += ("Bài tiếng Anh viết không dấu + \"Ward\"/\"Commune\" (vd Hai Chau Ward, Da Nang City). " if en else "") + "Không chắc → giu_nguyen kèm pho_bien/nguon_ds/de_xuat.\n"
     return s
+def img_rules(c):
+    """Dòng tiêu chí ảnh (mục B tab Checklist Ảnh) để duyệt ảnh đang có."""
+    try:
+        v = gw(c, "read", tab="Checklist Ảnh")["values"]
+        L = [f"- {r[0]} {r[1]}: {r[2]}" for r in v if r and re.match(r"^A(1\.[1-4]|2\.1|3\.[1-4]|5\.\d)$", r[0]) and len(r) > 2]
+        if L: return "\n".join(L)
+    except Exception as e: log("đọc Checklist Ảnh lỗi", e)
+    return "- Đúng nội dung đoạn văn, địa điểm, hiện trạng; sắc nét; không chữ/infographic, ảnh ghép, khung, watermark bên khác, người nổi tiếng"
+def img_review(c, D, B, refs, doc, meta, usage, slug):
+    """Bài 'Sửa text': ảnh giữ như web → sau khi QC thông tin, soi lại từng ảnh theo Checklist Ảnh + tiêu chí ảnh AI; lỗi → comment cho BTV."""
+    ns = [n for n in sorted(refs) if refs[n].get("img") is not None and os.path.exists(f"{D}/old/{n}.jpg")]
+    if not ns: return 0
+    def ctx(n):
+        h = next((text(B[i]["runs"]) for i in range(n - 2, -1, -1) if B[i]["t"] in ("h1", "h2", "h3", "h4")), meta["kw"])
+        prev = next((text(B[i]["runs"]) for i in range(n - 2, -1, -1) if B[i]["t"] in ("p", "li")), "")
+        cap = text(B[n]["runs"]) if n < len(B) and B[n]["t"] == "p" and not B[n].get("sapo") else ""
+        return f"mục: {h[:70]} | đoạn trên: {prev[:120]} | caption: {cap[:110]}"
+    for k, n in enumerate(ns, 1): shutil.copy(f"{D}/old/{n}.jpg", f"{D}/anh_{k}.jpg")
+    lst = "\n".join(f"#{k} ({'ảnh đầu bài' if k == 1 and n <= 3 else 'ảnh trong bài'}) {ctx(n)}" for k, n in enumerate(ns, 1))
+    r = claude(c, fill("img_review.md", N=len(ns), LIST=lst, RULES=img_rules(c)), D, tools="Read", model=c.get("model_img_review", "sonnet"), max_turns=len(ns) + 4)
+    for k in ("in", "out", "sec"): usage[k] += r[k]
+    open(D + "/img_review.txt", "w", encoding="utf-8").write(r.get("result") or "")
+    nerr = 0; nai = 0
+    for l in (r.get("result") or "").splitlines():
+        x = [y.strip() for y in l.strip().lstrip("#").split("|")]
+        if len(x) < 3 or not x[0].isdigit() or not 1 <= int(x[0]) <= len(ns): continue
+        if x[2].lower().startswith("ai"): nai += 1
+        if x[1].lower() == "loi" and len(x) >= 4:
+            n = ns[int(x[0]) - 1]
+            docxedit.comment(doc, refs[n]["img"], [], "Cần BTV check lại ảnh" + (" (ảnh có dấu hiệu AI)" if x[2].lower().startswith("ai") else "")
+                             + "\nLỗi: " + x[3] + ("\nĐề xuất: " + x[4] if len(x) > 4 and x[4] else ""))
+            nerr += 1
+    log(f"  [{slug}] QC ảnh bài sửa text ({len(ns)} ảnh, {nai} ảnh AI, {nerr} lỗi): vào {r['in']} / ra {r['out']} token, {r['sec']}s")
+    return nerr
+
+
 def rules(c, en):
     """Quy chuẩn viết đọc thẳng từ tab Checklist (sửa sheet là Agent áp dụng luôn); lỗi thì dùng file prompt dự phòng.
     Chỉ lấy dòng Agent tự sửa bằng chữ (N0, T2.4, P, V, F4.1); bỏ dòng code tự làm (✔ Code) và dòng BTV/người duyệt (✘)."""
@@ -392,6 +428,11 @@ def run(c, tab, row, R, who, C):
         if saved:
             try: gw(c, "imgsAdd", rows=saved)
             except Exception as e: log("lưu kho ảnh lỗi", e)
+    # ---- 4. (bài chỉ sửa text) QC lại ảnh đang có SAU khi QC thông tin: chỉ ghi lỗi cho BTV, không thay ảnh
+    n_imgrev = 0
+    if not need_img and c.get("qc_anh_text", True):
+        try: n_imgrev = img_review(c, D, B, refs, doc, meta, usage, slug)
+        except Exception as e: log("QC ảnh (bài sửa text) lỗi", e)
     if need_img:
         inet = [n for n in webs if f"img:{n}" not in slots and n not in plan["img"] and n < len(B) and B[n]["t"] == "p"
                 and re.search(r"\((?:Nguồn|Source)\s*:\s*Internet", text(B[n]["runs"]), re.I)]
@@ -439,7 +480,7 @@ def run(c, tab, row, R, who, C):
     if not up.get("ok"): raise RuntimeError("Tải Docs lỗi: " + str(up.get("err")))
     note = (f"{nguon}: kiểm {st['kiem_tt']} thông tin · {st['sua']} sửa (tô vàng) · {st['them']} đoạn thêm · {nimg} ảnh · {st['kiem']} comment cần BTV kiểm"
             + (f" · dùng lại {st['reuse']} từ kho nguồn" if st.get("reuse") else "")
-            + (f" · {n_addr} địa chỉ đổi theo sapnhap" if n_addr else "") + (" · Hook QC: đạt" if ok_ else " · Hook QC chưa đạt: " + "; ".join(errs)) + (f" · {n_left} địa chỉ cần BTV chọn phường" if n_left else ""))
+            + (f" · {n_addr} địa chỉ đổi theo sapnhap" if n_addr else "") + (f" · {n_imgrev} ảnh lỗi cần BTV xem" if n_imgrev else "") + (" · Hook QC: đạt" if ok_ else " · Hook QC chưa đạt: " + "; ".join(errs)) + (f" · {n_left} địa chỉ cần BTV chọn phường" if n_left else ""))
     return {"link": up["url"], "note": note, "usage": usage, "title": meta["kw"]}
 
 
